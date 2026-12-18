@@ -1780,7 +1780,7 @@ do_one(FILE *in)
 }
 
 int
-main(int argc, char *argv[])
+foo2zjs_main(int argc, char *argv[])
 {
     int	c;
     int i, j;
