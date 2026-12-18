@@ -415,6 +415,7 @@ class MainActivity : Activity() {
         fun renderPage(pageNumber: Int) {
             currentPage = pageNumber.coerceIn(1, pageCount)
             updateNavigation()
+            val pageToRender = currentPage
             val request = ++renderRequest
             pageLabel.text = "در حال آماده‌سازی پیش‌نمایش صفحه $currentPage ..."
             worker.execute {
@@ -432,7 +433,7 @@ class MainActivity : Activity() {
                             ?: throw IOException("باز کردن PDF ناموفق بود")
                         fd.use { descriptor ->
                             PdfRenderer(descriptor).use { renderer ->
-                                renderer.openPage(currentPage - 1).use { sourcePage ->
+                                renderer.openPage(pageToRender - 1).use { sourcePage ->
                                     val scale = minOf(900f / sourcePage.width, 1200f / sourcePage.height)
                                     val w = maxOf(1, (sourcePage.width * scale).toInt())
                                     val h = maxOf(1, (sourcePage.height * scale).toInt())
@@ -460,7 +461,7 @@ class MainActivity : Activity() {
         }
 
         print.setOnClickListener {
-            val pages = if (selectedImage) listOf(1) else selectedPages.sorted()
+            val pages = selectedPages.sorted()
             if (pages.isEmpty()) {
                 android.widget.Toast.makeText(this, "ابتدا صفحه یا صفحات موردنظر را انتخاب کنید.", android.widget.Toast.LENGTH_LONG).show()
                 return@setOnClickListener
