@@ -53,16 +53,23 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
     /** Decodes a photo safely and places it, without cropping, on a white A4 page. */
     fun rasterizeImage(uri: Uri, dpi: Int = 600): Result {
         require(dpi in 150..600) { "DPI پشتیبانی نمی‌شود." }
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-            ?: throw IllegalArgumentException("باز کردن تصویر ناموفق بود.")
-        require(bounds.outWidth > 0 && bounds.outHeight > 0) { "فایل تصویر معتبر نیست." }
-        var sample = 1
-        while (maxOf(bounds.outWidth / sample, bounds.outHeight / sample) > MAX_IMAGE_SIDE) sample *= 2
-        val options = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888 }
-        val image = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
-            ?: throw IllegalArgumentException("خواندن تصویر ناموفق بود.")
+        // Some Android document/photo providers expose a short-lived stream. Copy once
+        // to app cache, then decode the same stable local file for both bounds and pixels.
+        val sourceFile = File(cacheDir, "universal-print-image-${System.nanoTime()}.tmp")
         try {
+            val input = resolver.openInputStream(uri)
+                ?: throw IllegalArgumentException("ارائه‌دهنده فایل، جریان خواندن عکس را باز نکرد.")
+            input.use { source -> FileOutputStream(sourceFile).use { target -> source.copyTo(target) } }
+            require(sourceFile.isFile && sourceFile.length() > 0L) { "فایل عکس خالی یا غیرقابل‌خواندن است." }
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(sourceFile.absolutePath, bounds)
+            require(bounds.outWidth > 0 && bounds.outHeight > 0) { "فرمت یا محتوای فایل عکس معتبر نیست." }
+            var sample = 1
+            while (maxOf(bounds.outWidth / sample, bounds.outHeight / sample) > MAX_IMAGE_SIDE) sample *= 2
+            val options = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888 }
+            val image = BitmapFactory.decodeFile(sourceFile.absolutePath, options)
+                ?: throw IllegalArgumentException("رمزگشایی تصویر از حافظه موقت ناموفق بود.")
+            try {
             val landscape = image.width > image.height
             val width = if (landscape) A4_LONG(dpi) else A4_SHORT(dpi)
             val height = if (landscape) A4_SHORT(dpi) else A4_LONG(dpi)
@@ -93,6 +100,9 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
             }
             return Result(listOf(PageRaster(file, width, height, file.length())), dpi)
         } finally { image.recycle() }
+        } finally {
+            sourceFile.delete()
+        }
     }
 
     private fun renderPageToPbm(page: PdfRenderer.Page, file: File, width: Int, height: Int) {
