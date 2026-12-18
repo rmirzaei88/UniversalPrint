@@ -22,20 +22,23 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
     data class PageRaster(val file: File, val width: Int, val height: Int, val bytes: Long)
     data class Result(val pages: List<PageRaster>, val dpi: Int)
 
-    fun rasterize(uri: Uri, dpi: Int = 600): Result {
+    fun rasterize(uri: Uri, dpi: Int = 600, firstPage: Int = 1, lastPage: Int = Int.MAX_VALUE): Result {
         require(dpi in 150..600) { "DPI پشتیبانی نمی‌شود." }
         val descriptor = resolver.openFileDescriptor(uri, "r")
             ?: throw IllegalArgumentException("باز کردن PDF ناموفق بود.")
         try {
             PdfRenderer(descriptor).use { renderer ->
+                require(firstPage >= 1 && firstPage <= renderer.pageCount) { "صفحه شروع خارج از محدوده است." }
+                val endPage = minOf(lastPage, renderer.pageCount)
+                require(endPage >= firstPage) { "بازه صفحات معتبر نیست." }
                 val outputDir = prepareOutputDir()
                 val results = mutableListOf<PageRaster>()
-                for (index in 0 until renderer.pageCount) {
-                    renderer.openPage(index).use { page ->
+                for (pageNumber in firstPage..endPage) {
+                    renderer.openPage(pageNumber - 1).use { page ->
                         val landscape = page.width > page.height
                         val width = if (landscape) A4_LONG(dpi) else A4_SHORT(dpi)
                         val height = if (landscape) A4_SHORT(dpi) else A4_LONG(dpi)
-                        val file = File(outputDir, "page-${index + 1}.pbm")
+                        val file = File(outputDir, "page-$pageNumber.pbm")
                         renderPageToPbm(page, file, width, height)
                         results += PageRaster(file, width, height, file.length())
                     }
