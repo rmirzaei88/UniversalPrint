@@ -171,7 +171,7 @@ foo2zjs_reset(void)
     Debug = 0; ResX = 1200; ResY = 600; Bpp = 1;
     PaperCode = DMPAPER_LETTER; PageWidth = 1200 * 8.5; PageHeight = 600 * 11;
     UpperLeftX = 0; UpperLeftY = 0; LowerRightX = 0; LowerRightY = 0;
-    Copies = 1; Duplex = DMDUP_OFF; SourceCode = DMBIN_AUTO; MediaCode = DMMEDIA_STANDARD;
+    Copies = 1; Duplex = DMDUPLEX_OFF; SourceCode = DMBIN_AUTO; MediaCode = DMMEDIA_STANDARD;
     Username = NULL; Filename = NULL; Mode = 0; Model = 0;
     Color2Mono = 0; BlackClears = 0; AllIsBlack = 0; OutputStartPlane = 1;
     ExtraPad = 16; LogicalOffsetX = 0; LogicalOffsetY = 0;
