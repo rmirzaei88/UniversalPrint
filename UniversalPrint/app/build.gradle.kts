@@ -3,6 +3,10 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+dependencies {
+    implementation("androidx.exifinterface:exifinterface:1.3.7")
+}
+
 android {
     namespace = "com.universalprint.app"
     compileSdk = 35
@@ -16,8 +20,8 @@ android {
         applicationId = "com.universalprint.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 20
-        versionName = "0.15.1"
+        versionCode = 21
+        versionName = "0.15.2"
         ndk { abiFilters += listOf("arm64-v8a") }
     }
     externalNativeBuild {
