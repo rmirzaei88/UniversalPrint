@@ -312,6 +312,7 @@ class MainActivity : Activity() {
         val selectedPages = linkedSetOf<Int>()
         var currentPage = 1
         var renderRequest = 0
+        lateinit var renderPage: (Int) -> Unit
 
         val previous = Button(this).apply {
             text = "صفحه قبل"
@@ -412,7 +413,7 @@ class MainActivity : Activity() {
             selectionLabel.text = "صفحات انتخاب‌شده: ${selectedPages.sorted().joinToString(", ").ifEmpty { "هیچ‌کدام" }}"
         }
 
-        fun renderPage(pageNumber: Int) {
+        renderPage = { pageNumber ->
             currentPage = pageNumber.coerceIn(1, pageCount)
             updateNavigation()
             val pageToRender = currentPage
