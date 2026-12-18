@@ -2,90 +2,158 @@ package com.universalprint.app
 
 import android.content.ContentResolver
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Matrix
+import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.pdf.PdfRenderer
+import android.net.Uri
 import android.os.ParcelFileDescriptor
 import java.io.File
 import java.io.FileOutputStream
-import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** Renders PDF pages as 1-bit PBM (P4), using small vertical bands to limit RAM use. */
+/** Renders documents and photos onto a clean, centered A4 page as 1-bit PBM (P4). */
 class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir: File) {
     data class PageRaster(val file: File, val width: Int, val height: Int, val bytes: Long)
     data class Result(val pages: List<PageRaster>, val dpi: Int)
 
-    fun rasterize(uri: android.net.Uri, dpi: Int = 600): Result {
+    fun rasterize(uri: Uri, dpi: Int = 600): Result {
         require(dpi in 150..600) { "DPI پشتیبانی نمی‌شود." }
-        val descriptor: ParcelFileDescriptor = resolver.openFileDescriptor(uri, "r")
+        val descriptor = resolver.openFileDescriptor(uri, "r")
             ?: throw IllegalArgumentException("باز کردن PDF ناموفق بود.")
-        val outputDir = File(cacheDir, "pdf-raster").apply {
-            if (exists()) deleteRecursively()
-            mkdirs()
-        }
-        val results = mutableListOf<PageRaster>()
         try {
             PdfRenderer(descriptor).use { renderer ->
+                val outputDir = prepareOutputDir()
+                val results = mutableListOf<PageRaster>()
                 for (index in 0 until renderer.pageCount) {
                     renderer.openPage(index).use { page ->
-                        val scale = dpi / 72f
-                        val width = max(1, (page.width * scale).roundToInt())
-                        val height = max(1, (page.height * scale).roundToInt())
-                        require(width.toLong() * height.toLong() <= MAX_PIXELS) {
-                            "صفحه ${index + 1} در وضوح ${dpi}dpi بیش از حد بزرگ است."
-                        }
+                        val landscape = page.width > page.height
+                        val width = if (landscape) A4_LONG(dpi) else A4_SHORT(dpi)
+                        val height = if (landscape) A4_SHORT(dpi) else A4_LONG(dpi)
                         val file = File(outputDir, "page-${index + 1}.pbm")
-                        FileOutputStream(file).buffered().use { out ->
-                            out.write("P4\n$width $height\n".toByteArray(Charsets.US_ASCII))
-                            var top = 0
-                            while (top < height) {
-                                val bandHeight = minOf(BAND_HEIGHT, height - top)
-                                val bitmap = Bitmap.createBitmap(width, bandHeight, Bitmap.Config.ARGB_8888)
-                                try {
-                                    val matrix = Matrix().apply {
-                                        setScale(width / page.width.toFloat(), height / page.height.toFloat())
-                                        postTranslate(0f, -top.toFloat())
-                                    }
-                                    page.render(bitmap, Rect(0, 0, width, bandHeight), matrix,
-                                        PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
-                                    val row = IntArray(width)
-                                    val packed = ByteArray((width + 7) / 8)
-                                    for (y in 0 until bandHeight) {
-                                        bitmap.getPixels(row, 0, width, 0, y, width, 1)
-                                        java.util.Arrays.fill(packed, 0.toByte())
-                                        for (x in 0 until width) {
-                                            val color = row[x]
-                                            val red = (color shr 16) and 0xff
-                                            val green = (color shr 8) and 0xff
-                                            val blue = color and 0xff
-                                            val luminance = (299 * red + 587 * green + 114 * blue) / 1000
-                                            if (luminance < BLACK_THRESHOLD) {
-                                                val byteIndex = x / 8
-                                                packed[byteIndex] = (packed[byteIndex].toInt() or (0x80 shr (x % 8))).toByte()
-                                            }
-                                        }
-                                        out.write(packed)
-                                    }
-                                } finally {
-                                    bitmap.recycle()
-                                }
-                                top += bandHeight
-                            }
-                        }
+                        renderPageToPbm(page, file, width, height)
                         results += PageRaster(file, width, height, file.length())
                     }
                 }
+                return Result(results, dpi)
             }
         } finally {
             descriptor.close()
         }
-        return Result(results, dpi)
     }
+
+    /** Decodes a photo safely and places it, without cropping, on a white A4 page. */
+    fun rasterizeImage(uri: Uri, dpi: Int = 600): Result {
+        require(dpi in 150..600) { "DPI پشتیبانی نمی‌شود." }
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            ?: throw IllegalArgumentException("باز کردن تصویر ناموفق بود.")
+        require(bounds.outWidth > 0 && bounds.outHeight > 0) { "فایل تصویر معتبر نیست." }
+        var sample = 1
+        while (maxOf(bounds.outWidth / sample, bounds.outHeight / sample) > MAX_IMAGE_SIDE) sample *= 2
+        val options = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888 }
+        val image = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+            ?: throw IllegalArgumentException("خواندن تصویر ناموفق بود.")
+        try {
+            val landscape = image.width > image.height
+            val width = if (landscape) A4_LONG(dpi) else A4_SHORT(dpi)
+            val height = if (landscape) A4_SHORT(dpi) else A4_LONG(dpi)
+            require(width.toLong() * height.toLong() <= MAX_PIXELS) { "ابعاد صفحه بیش از حد بزرگ است." }
+            val scale = min(width / image.width.toFloat(), height / image.height.toFloat())
+            val drawW = image.width * scale
+            val drawH = image.height * scale
+            val left = (width - drawW) / 2f
+            val top = (height - drawH) / 2f
+            val outputDir = prepareOutputDir()
+            val file = File(outputDir, "image-1.pbm")
+            FileOutputStream(file).buffered().use { out ->
+                out.write("P4\n$width $height\n".toByteArray(Charsets.US_ASCII))
+                var y = 0
+                while (y < height) {
+                    val bandHeight = minOf(BAND_HEIGHT, height - y)
+                    val band = Bitmap.createBitmap(width, bandHeight, Bitmap.Config.ARGB_8888)
+                    try {
+                        band.eraseColor(Color.WHITE)
+                        val canvas = Canvas(band)
+                        canvas.translate(0f, -y.toFloat())
+                        canvas.drawBitmap(image, null, RectF(left, top, left + drawW, top + drawH),
+                            Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+                        writeBand(out, band)
+                    } finally { band.recycle() }
+                    y += bandHeight
+                }
+            }
+            return Result(listOf(PageRaster(file, width, height, file.length())), dpi)
+        } finally { image.recycle() }
+    }
+
+    private fun renderPageToPbm(page: PdfRenderer.Page, file: File, width: Int, height: Int) {
+        require(width.toLong() * height.toLong() <= MAX_PIXELS) { "صفحه در وضوح انتخاب‌شده بیش از حد بزرگ است." }
+        val scale = min(width / page.width.toFloat(), height / page.height.toFloat())
+        val contentW = page.width * scale
+        val contentH = page.height * scale
+        val offsetX = (width - contentW) / 2f
+        val offsetY = (height - contentH) / 2f
+        FileOutputStream(file).buffered().use { out ->
+            out.write("P4\n$width $height\n".toByteArray(Charsets.US_ASCII))
+            var top = 0
+            while (top < height) {
+                val bandHeight = minOf(BAND_HEIGHT, height - top)
+                val bitmap = Bitmap.createBitmap(width, bandHeight, Bitmap.Config.ARGB_8888)
+                try {
+                    bitmap.eraseColor(Color.WHITE)
+                    val matrix = Matrix().apply {
+                        setScale(scale, scale)
+                        postTranslate(offsetX, offsetY - top)
+                    }
+                    page.render(bitmap, Rect(0, 0, width, bandHeight), matrix,
+                        PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
+                    writeBand(out, bitmap)
+                } finally { bitmap.recycle() }
+                top += bandHeight
+            }
+        }
+    }
+
+    private fun writeBand(out: java.io.OutputStream, bitmap: Bitmap) {
+        val width = bitmap.width
+        val row = IntArray(width)
+        val packed = ByteArray((width + 7) / 8)
+        for (y in 0 until bitmap.height) {
+            bitmap.getPixels(row, 0, width, 0, y, width, 1)
+            java.util.Arrays.fill(packed, 0.toByte())
+            for (x in 0 until width) {
+                val color = row[x]
+                val red = (color shr 16) and 0xff
+                val green = (color shr 8) and 0xff
+                val blue = color and 0xff
+                val luminance = (299 * red + 587 * green + 114 * blue) / 1000
+                if (luminance < BLACK_THRESHOLD) {
+                    val byteIndex = x / 8
+                    packed[byteIndex] = (packed[byteIndex].toInt() or (0x80 shr (x % 8))).toByte()
+                }
+            }
+            out.write(packed)
+        }
+    }
+
+    private fun prepareOutputDir(): File = File(cacheDir, "pdf-raster").apply {
+        if (exists()) deleteRecursively()
+        mkdirs()
+    }
+
+    private fun A4_SHORT(dpi: Int) = (210.0 / 25.4 * dpi).roundToInt()
+    private fun A4_LONG(dpi: Int) = (297.0 / 25.4 * dpi).roundToInt()
 
     companion object {
         private const val BLACK_THRESHOLD = 180
         private const val BAND_HEIGHT = 384
         private const val MAX_PIXELS = 40_000_000L
+        private const val MAX_IMAGE_SIDE = 3200
     }
 }
