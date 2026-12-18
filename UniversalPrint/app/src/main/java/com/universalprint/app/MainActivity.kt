@@ -32,6 +32,10 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.util.concurrent.Executors
+import java.net.HttpURLConnection
+import java.net.URL
+import android.util.Base64
+import org.json.JSONObject
 
 class MainActivity : Activity() {
     private lateinit var usb: UsbPrinterManager
@@ -99,7 +103,7 @@ class MainActivity : Activity() {
         }
         header.addView(TextView(this).apply { text = "UNIVERSAL PRINT"; textSize = 12f; letterSpacing = 0.18f; setTextColor(android.graphics.Color.rgb(175, 218, 241)) })
         header.addView(TextView(this).apply { text = "چاپ آسان، مستقیم و بی‌دردسر"; textSize = 23f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(android.graphics.Color.WHITE); setPadding(0, dp(8), 0, dp(5)) })
-        header.addView(TextView(this).apply { text = "نسخه 0.12.0  •  اتصال USB و چاپ PDF"; textSize = 13f; setTextColor(android.graphics.Color.rgb(221, 235, 246)) })
+        header.addView(TextView(this).apply { text = "نسخه 0.13.0  •  اتصال USB و چاپ PDF"; textSize = 13f; setTextColor(android.graphics.Color.rgb(221, 235, 246)) })
         page.addView(header, LinearLayout.LayoutParams(-1, -2))
         val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(16), dp(18), dp(16)); background = rounded(android.graphics.Color.WHITE, 20, android.graphics.Color.rgb(226, 233, 241)) }
         card.addView(TextView(this).apply { text = "وضعیت دستگاه"; textSize = 15f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(android.graphics.Color.rgb(37, 54, 75)) })
@@ -109,7 +113,8 @@ class MainActivity : Activity() {
         addUiSection(page, "۱. اتصال و آماده‌سازی", "پرینتر را روشن و با کابل OTG به گوشی متصل کن.")
         addUiButton(page, "جستجوی پرینتر USB", true) { scanPrinters() }
         addUiButton(page, "آزمایش دسترسی USB", false) { testUsbAccess() }
-        addUiButton(page, "واردکردن یک‌باره Firmware چاپگر", false) { chooseFirmware() }
+        addUiButton(page, "دریافت خودکار Firmware HP 1020", true) { downloadHp1020Firmware() }
+        addUiButton(page, "واردکردن Firmware از حافظه گوشی", false) { chooseFirmware() }
         addUiButton(page, "ارسال مجدد Firmware", false) { uploadFirmware() }
         addUiSection(page, "۲. انتخاب و چاپ سند", "فایل PDF را انتخاب کن و چاپ مستقیم را اجرا کن.")
         addUiButton(page, "انتخاب فایل PDF", true) { choosePdf() }
@@ -318,6 +323,74 @@ class MainActivity : Activity() {
         }
     }
 
+    /**
+     * Downloads the HP 1020 firmware through GitHub Contents API.
+     * Base64 JSON avoids browser preview/MIME handling; the PJL header is validated.
+     */
+    private fun downloadHp1020Firmware() {
+        if (savedFirmwareFile.isFile && savedFirmwareFile.length() in MIN_FIRMWARE_BYTES..MAX_FIRMWARE_BYTES) {
+            status.text = "Firmware معتبر از قبل در حافظه برنامه وجود دارد؛ برای ارسال به چاپگر گزینه ارسال مجدد Firmware را بزنید."
+            return
+        }
+        status.text = "در حال دریافت Firmware مخصوص HP LaserJet 1020؛ لطفاً اینترنت را قطع نکنید..."
+        worker.execute {
+            var connection: HttpURLConnection? = null
+            val result = try {
+                val url = URL("https://api.github.com/repos/herofence/openwrt_LEDE/contents/files/etc/sihp1020.dl")
+                connection = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 15000
+                    readTimeout = 30000
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                    setRequestProperty("User-Agent", "UniversalPrint-Android")
+                    setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+                }
+                if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                    throw IOException("سرور دریافت Firmware پاسخ ${connection.responseCode} داد.")
+                }
+                val jsonText = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val json = JSONObject(jsonText)
+                if (json.optString("name") != "sihp1020.dl" || json.optString("encoding") != "base64") {
+                    throw IOException("پاسخ سرور فایل Firmware مورد انتظار نیست.")
+                }
+                val encoded = json.getString("content").filterNot { it.isWhitespace() }
+                val bytes = Base64.decode(encoded, Base64.DEFAULT)
+                val header = byteArrayOf(0x1b, 0x25, 0x2d, 0x31, 0x32, 0x33, 0x34, 0x35, 0x58, 0x40, 0x50, 0x4a, 0x4c)
+                if (bytes.size !in MIN_FIRMWARE_BYTES..MAX_FIRMWARE_BYTES ||
+                    !bytes.copyOfRange(0, header.size).contentEquals(header)) {
+                    throw IOException("فایل دریافتی از نظر اندازه یا سربرگ Firmware معتبر نیست.")
+                }
+                savedFirmwareFile.parentFile?.mkdirs()
+                val tempFile = File(savedFirmwareFile.parentFile, "sihp1020.dl.download")
+                FileOutputStream(tempFile).use { output -> output.write(bytes); output.fd.sync() }
+                if (savedFirmwareFile.exists() && !savedFirmwareFile.delete()) {
+                    tempFile.delete()
+                    throw IOException("جایگزینی Firmware قبلی ممکن نشد.")
+                }
+                if (!tempFile.renameTo(savedFirmwareFile)) {
+                    tempFile.delete()
+                    throw IOException("ذخیره Firmware در حافظه برنامه ناموفق بود.")
+                }
+                firmwareTransferredThisSession = false
+                "دریافت و بررسی Firmware با موفقیت انجام شد (${bytes.size} بایت). فایل در حافظه داخلی برنامه ذخیره شد."
+            } catch (e: Exception) {
+                "دریافت Firmware ناموفق بود: ${e.message ?: "خطای نامشخص"}"
+            } finally {
+                connection?.disconnect()
+            }
+            runOnUiThread {
+                status.text = result
+                if (result.startsWith("دریافت و بررسی")) {
+                    selectedDevice?.let { device ->
+                        if (device.vendorId == UsbPrinterManager.HP_VENDOR_ID &&
+                            device.productId == UsbPrinterManager.HP_LASERJET_1020_PRODUCT_ID &&
+                            usb.hasPermission(device)) maybeAutoUploadFirmware(device)
+                    }
+                }
+            }
+        }
+    }
+
     private fun chooseFirmware() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -522,6 +595,7 @@ class MainActivity : Activity() {
     companion object {
         private const val REQUEST_PDF = 2001
         private const val REQUEST_FIRMWARE = 2002
-        private const val MAX_FIRMWARE_BYTES = 8L * 1024L * 1024L
+        private const val MIN_FIRMWARE_BYTES = 100L * 1024L
+        private const val MAX_FIRMWARE_BYTES = 256L * 1024L
     }
 }
