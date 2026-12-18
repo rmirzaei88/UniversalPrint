@@ -8,6 +8,7 @@
 #include <string.h>
 
 extern int foo2zjs_main(int argc, char **argv);
+extern void foo2zjs_reset(void);
 static jmp_buf exit_env;
 static pthread_mutex_t engine_mutex = PTHREAD_MUTEX_INITIALIZER;
 static volatile int engine_exit_code = 0;
@@ -38,33 +39,46 @@ Java_com_universalprint_app_Foo2zjsEngine_nativeConvert(
     int out_fd = open(output, O_WRONLY | O_CREAT | O_TRUNC, 0600);
     int saved_in = dup(STDIN_FILENO);
     int saved_out = dup(STDOUT_FILENO);
+    int redirected_in = 0;
+    int redirected_out = 0;
     int result = -12;
 
-    if (in_fd >= 0 && out_fd >= 0 && saved_in >= 0 && saved_out >= 0 &&
-        dup2(in_fd, STDIN_FILENO) >= 0 && dup2(out_fd, STDOUT_FILENO) >= 0) {
-        clearerr(stdin);
-        clearerr(stdout);
-        optind = 1;
-        opterr = 0;
-        char size_arg[64];
-        snprintf(size_arg, sizeof(size_arg), "%dx%d", (int)width, (int)height);
-        char *argv[] = {"foo2zjs", "-P", "-z1", "-L0", "-r600x600", "-g", size_arg, NULL};
-        engine_exit_code = 0;
-        if (setjmp(exit_env) == 0) {
-            (void) foo2zjs_main(7, argv);
-            result = 0;
-        } else {
-            result = engine_exit_code;
+    if (in_fd >= 0 && out_fd >= 0 && saved_in >= 0 && saved_out >= 0) {
+        if (dup2(in_fd, STDIN_FILENO) >= 0) {
+            redirected_in = 1;
+            if (dup2(out_fd, STDOUT_FILENO) >= 0) {
+                redirected_out = 1;
+                clearerr(stdin);
+                clearerr(stdout);
+                optind = 1;
+                opterr = 0;
+                foo2zjs_reset();
+                char size_arg[64];
+                snprintf(size_arg, sizeof(size_arg), "%dx%d", (int)width, (int)height);
+                char *argv[] = {"foo2zjs", "-P", "-z1", "-L0", "-r600x600", "-g", size_arg, NULL};
+                engine_exit_code = 0;
+                if (setjmp(exit_env) == 0) {
+                    (void) foo2zjs_main(7, argv);
+                    result = 0;
+                } else {
+                    result = engine_exit_code;
+                }
+                fflush(stdout);
+                fflush(stderr);
+                if (result == 0 && lseek(out_fd, 0, SEEK_END) <= 0) result = -13;
+            }
         }
-        fflush(stdout);
-        fflush(stderr);
-        dup2(saved_in, STDIN_FILENO);
-        dup2(saved_out, STDOUT_FILENO);
-        clearerr(stdin);
-        clearerr(stdout);
-        if (result == 0 && lseek(out_fd, 0, SEEK_END) <= 0) result = -13;
     }
 
+    if (redirected_out) {
+        fflush(stdout);
+        dup2(saved_out, STDOUT_FILENO);
+        clearerr(stdout);
+    }
+    if (redirected_in) {
+        dup2(saved_in, STDIN_FILENO);
+        clearerr(stdin);
+    }
     if (saved_in >= 0) close(saved_in);
     if (saved_out >= 0) close(saved_out);
     if (in_fd >= 0) close(in_fd);
