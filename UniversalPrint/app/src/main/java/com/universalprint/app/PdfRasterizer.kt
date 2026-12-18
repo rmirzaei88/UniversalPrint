@@ -9,6 +9,7 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
+import androidx.exifinterface.media.ExifInterface
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
@@ -67,14 +68,32 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
             var sample = 1
             while (maxOf(bounds.outWidth / sample, bounds.outHeight / sample) > MAX_IMAGE_SIDE) sample *= 2
             val options = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888 }
-            val image = BitmapFactory.decodeFile(sourceFile.absolutePath, options)
+            val decodedImage = BitmapFactory.decodeFile(sourceFile.absolutePath, options)
                 ?: throw IllegalArgumentException("رمزگشایی تصویر از حافظه موقت ناموفق بود.")
+            val orientation = ExifInterface(sourceFile).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL
+            )
+            val orientationMatrix = Matrix()
+            when (orientation) {
+                ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> orientationMatrix.setScale(-1f, 1f)
+                ExifInterface.ORIENTATION_ROTATE_180 -> orientationMatrix.setRotate(180f)
+                ExifInterface.ORIENTATION_FLIP_VERTICAL -> orientationMatrix.setScale(1f, -1f)
+                ExifInterface.ORIENTATION_TRANSPOSE -> { orientationMatrix.setRotate(90f); orientationMatrix.postScale(-1f, 1f) }
+                ExifInterface.ORIENTATION_ROTATE_90 -> orientationMatrix.setRotate(90f)
+                ExifInterface.ORIENTATION_TRANSVERSE -> { orientationMatrix.setRotate(-90f); orientationMatrix.postScale(-1f, 1f) }
+                ExifInterface.ORIENTATION_ROTATE_270 -> orientationMatrix.setRotate(-90f)
+            }
+            val image = if (orientation == ExifInterface.ORIENTATION_NORMAL ||
+                orientation == ExifInterface.ORIENTATION_UNDEFINED) decodedImage else {
+                Bitmap.createBitmap(decodedImage, 0, 0, decodedImage.width, decodedImage.height, orientationMatrix, true)
+                    .also { decodedImage.recycle() }
+            }
             try {
             val landscape = image.width > image.height
             val width = if (landscape) A4_LONG(dpi) else A4_SHORT(dpi)
             val height = if (landscape) A4_SHORT(dpi) else A4_LONG(dpi)
             require(width.toLong() * height.toLong() <= MAX_PIXELS) { "ابعاد صفحه بیش از حد بزرگ است." }
-            val scale = min(width / image.width.toFloat(), height / image.height.toFloat()) * PAGE_CONTENT_SCALE
+            val scale = min(width / image.width.toFloat(), height / image.height.toFloat()) * PHOTO_CONTENT_SCALE
             val drawW = image.width * scale
             val drawH = image.height * scale
             val left = (width - drawW) / 2f
@@ -169,6 +188,7 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
         private const val MAX_PIXELS = 40_000_000L
         private const val MAX_IMAGE_SIDE = 3200
         // Slightly enlarge page content to compensate for conservative printer-side scaling.
-        private const val PAGE_CONTENT_SCALE = 1.015f
+        private const val PAGE_CONTENT_SCALE = 0.985f
+        private const val PHOTO_CONTENT_SCALE = 0.96f
     }
 }
