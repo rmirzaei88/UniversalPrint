@@ -98,6 +98,60 @@ class UsbPrinterManager(context: Context) {
         }
     }
 
+    /** Sends a completed ZjStream job to the HP 1020 bulk OUT endpoint. */
+    fun sendZjStream(device: UsbDevice, file: File, onProgress: (Long) -> Unit): String {
+        if (device.vendorId != HP_VENDOR_ID || device.productId != HP_LASERJET_1020_PRODUCT_ID)
+            return "ارسال ZjStream فقط برای HP LaserJet 1020 مجاز است."
+        if (!file.isFile || file.length() <= 0L)
+            return "فایل ZjStream خالی یا نامعتبر است."
+
+        val connection = open(device) ?: return "بازکردن USB ناموفق بود؛ مجوز اتصال را بررسی کنید."
+        try {
+            var chosenInterface: UsbInterface? = null
+            var chosenEndpoint: UsbEndpoint? = null
+            search@ for (i in 0 until device.interfaceCount) {
+                val intf = device.getInterface(i)
+                for (e in 0 until intf.endpointCount) {
+                    val endpoint = intf.getEndpoint(e)
+                    if (endpoint.type == UsbConstants.USB_ENDPOINT_XFER_BULK &&
+                        endpoint.direction == UsbConstants.USB_DIR_OUT) {
+                        chosenInterface = intf
+                        chosenEndpoint = endpoint
+                        break@search
+                    }
+                }
+            }
+            val intf = chosenInterface ?: return "هیچ رابط دارای Bulk OUT برای چاپ پیدا نشد."
+            val endpoint = chosenEndpoint ?: return "Endpoint خروجی USB پیدا نشد."
+            if (!connection.claimInterface(intf, true)) return "گرفتن دسترسی رابط USB ناموفق بود."
+            try {
+                var sentTotal = 0L
+                FileInputStream(file).buffered().use { input ->
+                    val buffer = ByteArray(16 * 1024)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        if (count == 0) continue
+                        var offset = 0
+                        while (offset < count) {
+                            val sent = connection.bulkTransfer(endpoint, buffer, offset, count - offset, 30000)
+                            if (sent <= 0)
+                                return "ارسال چاپ پس از $sentTotal بایت متوقف شد (کد $sent). وضعیت چاپگر را بررسی کنید."
+                            offset += sent
+                            sentTotal += sent
+                            onProgress(sentTotal)
+                        }
+                    }
+                }
+                return "جریان ZjStream به طول $sentTotal بایت از USB ارسال شد؛ این تأیید انتقال است، نه تأیید چاپ فیزیکی."
+            } finally {
+                connection.releaseInterface(intf)
+            }
+        } finally {
+            connection.close()
+        }
+    }
+
     /**
      * Stages and size-checks the complete firmware before touching the printer,
      * then streams it to the HP 1020 Bulk OUT endpoint.
