@@ -108,10 +108,10 @@ class MainActivity : Activity() {
             setImageResource(R.drawable.universal_print_logo)
             scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
             contentDescription = "نشان گوشی متصل به چاپگر"
-        }, LinearLayout.LayoutParams(-1, dp(66)))
+        }, LinearLayout.LayoutParams(-1, dp(50)))
         header.addView(TextView(this).apply { text = "UNIVERSAL PRINT"; textSize = 13f; letterSpacing = 0.18f; gravity = Gravity.CENTER; setTextColor(android.graphics.Color.rgb(175, 218, 241)) })
         header.addView(TextView(this).apply { text = "چاپ مستقیم از گوشی"; textSize = 22f; gravity = Gravity.CENTER; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(android.graphics.Color.WHITE); setPadding(0, dp(7), 0, dp(4)) })
-        header.addView(TextView(this).apply { text = "نسخه 0.15.0  •  چاپ PDF و عکس"; textSize = 12f; gravity = Gravity.CENTER; setTextColor(android.graphics.Color.rgb(221, 235, 246)) })
+        header.addView(TextView(this).apply { text = "نسخه 0.15.2  •  چاپ PDF و عکس"; textSize = 12f; gravity = Gravity.CENTER; setTextColor(android.graphics.Color.rgb(221, 235, 246)) })
         page.addView(header, LinearLayout.LayoutParams(-1, -2))
         val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(14)); background = rounded(android.graphics.Color.WHITE, 20, android.graphics.Color.rgb(226, 233, 241)) }
         card.addView(TextView(this).apply { text = "وضعیت دستگاه"; textSize = 15f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(android.graphics.Color.rgb(37, 54, 75)) })
@@ -317,7 +317,16 @@ class MainActivity : Activity() {
             addView(TextView(this@MainActivity).apply { text = "تا"; textSize = 13f; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(28), dp(44)))
             addView(toInput, LinearLayout.LayoutParams(0, dp(44), 1f))
         }
-        val print = Button(this).apply { text = "چاپ صفحات انتخاب‌شده"; isAllCaps = false }
+        val print = Button(this).apply {
+            text = "چاپ نهایی"
+            textSize = 15f
+            isAllCaps = false
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(android.graphics.Color.WHITE)
+            background = rounded(android.graphics.Color.rgb(13, 132, 91), 14)
+            stateListAnimator = null
+            setPadding(dp(12), dp(7), dp(12), dp(7))
+        }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(10), dp(12), dp(8))
