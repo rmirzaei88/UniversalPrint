@@ -356,7 +356,7 @@ class MainActivity : Activity() {
                 val encoded = json.getString("content").filterNot { it.isWhitespace() }
                 val bytes = Base64.decode(encoded, Base64.DEFAULT)
                 val header = byteArrayOf(0x1b, 0x25, 0x2d, 0x31, 0x32, 0x33, 0x34, 0x35, 0x58, 0x40, 0x50, 0x4a, 0x4c)
-                if (bytes.size !in MIN_FIRMWARE_BYTES..MAX_FIRMWARE_BYTES ||
+                if (bytes.size.toLong() !in MIN_FIRMWARE_BYTES..MAX_FIRMWARE_BYTES ||
                     !bytes.copyOfRange(0, header.size).contentEquals(header)) {
                     throw IOException("فایل دریافتی از نظر اندازه یا سربرگ Firmware معتبر نیست.")
                 }
