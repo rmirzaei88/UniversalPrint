@@ -104,12 +104,11 @@ class MainActivity : Activity() {
                 intArrayOf(android.graphics.Color.rgb(19, 42, 77), android.graphics.Color.rgb(30, 104, 145))
             ).apply { cornerRadius = dp(24).toFloat() }
         }
-        header.addView(TextView(this).apply {
-            text = "📱  ━━━━━━━━━  🖨"
-            textSize = 29f
-            gravity = Gravity.CENTER
-            setTextColor(android.graphics.Color.WHITE)
-        }, LinearLayout.LayoutParams(-1, dp(58)))
+        header.addView(android.widget.ImageView(this).apply {
+            setImageResource(R.drawable.universal_print_logo)
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            contentDescription = "نشان گوشی متصل به چاپگر"
+        }, LinearLayout.LayoutParams(-1, dp(66)))
         header.addView(TextView(this).apply { text = "UNIVERSAL PRINT"; textSize = 13f; letterSpacing = 0.18f; gravity = Gravity.CENTER; setTextColor(android.graphics.Color.rgb(175, 218, 241)) })
         header.addView(TextView(this).apply { text = "چاپ مستقیم از گوشی"; textSize = 22f; gravity = Gravity.CENTER; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(android.graphics.Color.WHITE); setPadding(0, dp(7), 0, dp(4)) })
         header.addView(TextView(this).apply { text = "نسخه 0.15.0  •  چاپ PDF و عکس"; textSize = 12f; gravity = Gravity.CENTER; setTextColor(android.graphics.Color.rgb(221, 235, 246)) })
