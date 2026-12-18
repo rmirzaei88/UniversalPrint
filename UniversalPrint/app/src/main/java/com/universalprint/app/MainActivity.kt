@@ -38,6 +38,7 @@ class MainActivity : Activity() {
     private var rasterSummary: String? = null
     private val worker = Executors.newSingleThreadExecutor()
     private var selectedDevice: UsbDevice? = null
+    private var firmwareTransferredThisSession = false
     private val permissionAction by lazy { "$packageName.USB_PERMISSION" }
 
     private val usbReceiver = object : BroadcastReceiver() {
@@ -62,7 +63,7 @@ class MainActivity : Activity() {
             setPadding(32, 40, 32, 32)
             gravity = Gravity.TOP
         }
-        val title = TextView(this).apply { text = "Universal Print 0.10.3"; textSize = 25f }
+        val title = TextView(this).apply { text = "Universal Print 0.11.0"; textSize = 25f }
         status = TextView(this).apply {
             text = "پرینتر را با کابل OTG وصل کنید."
             textSize = 16f
@@ -84,18 +85,12 @@ class MainActivity : Activity() {
             setOnClickListener { inspectPdf() }
         })
         layout.addView(Button(this).apply {
-            text = "تبدیل PDF به رستر سیاه‌وسفید ۳۰۰dpi"
+            text = "تبدیل PDF به رستر سیاه‌وسفید ۶۰۰dpi"
             setOnClickListener { preparePdfRaster() }
         })
         layout.addView(Button(this).apply {
-            text = "چاپ"
-            setOnClickListener {
-                status.text = if (rasterSummary == null) {
-                    "ابتدا PDF را انتخاب و به رستر تبدیل کنید. سپس موتور foo2zjs باید رستر را به ZjStream مخصوص HP 1020 تبدیل کند؛ ارسال مستقیم PBM/PDF به چاپگر انجام نمی‌شود."
-                } else {
-                    "صفحات PDF به رستر آماده شده‌اند. مرحله تولید ZjStream با موتور foo2zjs هنوز پیاده‌سازی نشده؛ هیچ داده خامی به پرینتر ارسال نشد.\n$rasterSummary"
-                }
-            }
+            text = "چاپ مستقیم USB (HP LaserJet 1020)"
+            setOnClickListener { printHp1020Usb() }
         })
         val scroll = ScrollView(this).apply { addView(layout) }
         setContentView(scroll)
@@ -328,6 +323,52 @@ class MainActivity : Activity() {
             } catch (e: Exception) {
                 "خطا در انتقال Firmware: ${e.message ?: "نامشخص"}"
             }
+            runOnUiThread {\n                if (result.contains("به پایان رسید")) firmwareTransferredThisSession = true\n                status.text = result\n            }
+        }
+    }
+
+    private fun printHp1020Usb() {
+        val device = selectedDevice
+        val uri = selectedPdf
+        if (device == null || uri == null) {
+            status.text = "ابتدا HP LaserJet 1020 را وصل و فایل PDF را انتخاب کنید."
+            return
+        }
+        if (device.vendorId != UsbPrinterManager.HP_VENDOR_ID ||
+            device.productId != UsbPrinterManager.HP_LASERJET_1020_PRODUCT_ID) {
+            status.text = "این مسیر فقط برای HP LaserJet 1020 است."
+            return
+        }
+        if (!usb.hasPermission(device)) {
+            status.text = "مجوز USB برای چاپگر صادر نشده است."
+            return
+        }
+        if (!firmwareTransferredThisSession) {
+            status.text = "ابتدا Firmware رسمی sihp1020.dl را پس از روشن‌کردن چاپگر ارسال کنید. انتقال Firmware هنوز به معنی تأیید پذیرش آن نیست."
+            return
+        }
+
+        status.text = "در حال رندر PDF با وضوح ۶۰۰dpi و ساخت ZjStream؛ لطفاً کابل را جدا نکنید."
+        worker.execute {
+            val result = try {
+                val raster = PdfRasterizer(contentResolver, cacheDir).rasterize(uri, 600)
+                val engine = Foo2zjsEngine()
+                val jobDir = File(cacheDir, "foo2zjs-jobs").apply { mkdirs() }
+                val report = StringBuilder("تعداد صفحات: ${raster.pages.size}\n")
+                for ((index, page) in raster.pages.withIndex()) {
+                    val zjs = File(jobDir, "page-${index + 1}.zjs")
+                    engine.convertPbmToZj(page.file, zjs, page.width, page.height)
+                    runOnUiThread { status.text = "صفحه ${index + 1} از ${raster.pages.size}: در حال ارسال ZjStream..." }
+                    val sent = usb.sendZjStream(device, zjs) { bytes ->
+                        runOnUiThread { status.text = "صفحه ${index + 1}: ${bytes} بایت ارسال شد..." }
+                    }
+                    report.append("صفحه ${index + 1}: $sent\n")
+                    if (!sent.startsWith("جریان ZjStream")) break
+                }
+                report.toString()
+            } catch (e: Exception) {
+                "چاپ USB ناموفق بود: ${e.message ?: "خطای نامشخص"}"
+            }
             runOnUiThread { status.text = result }
         }
     }
@@ -341,7 +382,7 @@ class MainActivity : Activity() {
         status.text = "در حال تبدیل صفحات PDF به رستر تک‌رنگ ۳۰۰dpi ..."
         worker.execute {
             val resultText = try {
-                val result = PdfRasterizer(contentResolver, cacheDir).rasterize(uri, 300)
+                val result = PdfRasterizer(contentResolver, cacheDir).rasterize(uri, 600)
                 val totalBytes = result.pages.sumOf { it.bytes }
                 buildString {
                     append("تبدیل PDF با موفقیت انجام شد\n")
