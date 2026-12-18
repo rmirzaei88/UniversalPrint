@@ -67,7 +67,7 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
             val width = if (landscape) A4_LONG(dpi) else A4_SHORT(dpi)
             val height = if (landscape) A4_SHORT(dpi) else A4_LONG(dpi)
             require(width.toLong() * height.toLong() <= MAX_PIXELS) { "ابعاد صفحه بیش از حد بزرگ است." }
-            val scale = min(width / image.width.toFloat(), height / image.height.toFloat())
+            val scale = min(width / image.width.toFloat(), height / image.height.toFloat()) * PAGE_CONTENT_SCALE
             val drawW = image.width * scale
             val drawH = image.height * scale
             val left = (width - drawW) / 2f
@@ -97,7 +97,7 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
 
     private fun renderPageToPbm(page: PdfRenderer.Page, file: File, width: Int, height: Int) {
         require(width.toLong() * height.toLong() <= MAX_PIXELS) { "صفحه در وضوح انتخاب‌شده بیش از حد بزرگ است." }
-        val scale = min(width / page.width.toFloat(), height / page.height.toFloat())
+        val scale = min(width / page.width.toFloat(), height / page.height.toFloat()) * PAGE_CONTENT_SCALE
         val contentW = page.width * scale
         val contentH = page.height * scale
         val offsetX = (width - contentW) / 2f
@@ -158,5 +158,7 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
         private const val BAND_HEIGHT = 384
         private const val MAX_PIXELS = 40_000_000L
         private const val MAX_IMAGE_SIDE = 3200
+        // Slightly enlarge page content to compensate for conservative printer-side scaling.
+        private const val PAGE_CONTENT_SCALE = 1.015f
     }
 }
