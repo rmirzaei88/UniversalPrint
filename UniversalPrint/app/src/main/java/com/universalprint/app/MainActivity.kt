@@ -103,7 +103,7 @@ class MainActivity : Activity() {
         }
         header.addView(TextView(this).apply { text = "UNIVERSAL PRINT"; textSize = 12f; letterSpacing = 0.18f; setTextColor(android.graphics.Color.rgb(175, 218, 241)) })
         header.addView(TextView(this).apply { text = "چاپ آسان، مستقیم و بی‌دردسر"; textSize = 23f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(android.graphics.Color.WHITE); setPadding(0, dp(8), 0, dp(5)) })
-        header.addView(TextView(this).apply { text = "نسخه 0.13.0  •  اتصال USB و چاپ PDF"; textSize = 13f; setTextColor(android.graphics.Color.rgb(221, 235, 246)) })
+        header.addView(TextView(this).apply { text = "نسخه 0.13.1  •  اتصال USB و چاپ PDF"; textSize = 13f; setTextColor(android.graphics.Color.rgb(221, 235, 246)) })
         page.addView(header, LinearLayout.LayoutParams(-1, -2))
         val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(16), dp(18), dp(16)); background = rounded(android.graphics.Color.WHITE, 20, android.graphics.Color.rgb(226, 233, 241)) }
         card.addView(TextView(this).apply { text = "وضعیت دستگاه"; textSize = 15f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(android.graphics.Color.rgb(37, 54, 75)) })
