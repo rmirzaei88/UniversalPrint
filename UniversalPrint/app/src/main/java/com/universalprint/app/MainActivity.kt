@@ -110,10 +110,12 @@ class MainActivity : Activity() {
         val printers = usb.findPrinters()
         if (printers.isEmpty()) {
             selectedDevice = null
+            firmwareTransferredThisSession = false
             status.text = "دستگاه USB دارای رابط Bulk OUT پیدا نشد. کابل OTG، برق پرینتر و اتصال را بررسی کنید."
             return
         }
         val p = printers.firstOrNull { it.isHpLaserJet1020 } ?: printers.first()
+        if (selectedDevice?.deviceId != p.device.deviceId) firmwareTransferredThisSession = false
         selectedDevice = p.device
         if (!usb.hasPermission(p.device)) {
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
@@ -123,6 +125,7 @@ class MainActivity : Activity() {
     }
 
     private fun showDevice(device: UsbDevice) {
+        if (selectedDevice?.deviceId != device.deviceId) firmwareTransferredThisSession = false
         selectedDevice = device
         val hp = device.vendorId == UsbPrinterManager.HP_VENDOR_ID &&
             device.productId == UsbPrinterManager.HP_LASERJET_1020_PRODUCT_ID
@@ -276,7 +279,7 @@ class MainActivity : Activity() {
         }
         try {
             printManager.print(jobName, adapter, PrintAttributes.Builder().build())
-            status.text = "پنجره چاپ اندروید باز شد. چاپگر شبکه‌ای را از فهرست انتخاب کنید. برای چاپ USB مستقیم HP 1020 هنوز موتور foo2zjs لازم است."
+            status.text = "پنجره چاپ اندروید باز شد. چاپگر شبکه‌ای را از فهرست انتخاب کنید. برای HP LaserJet 1020 از دکمه چاپ مستقیم USB استفاده کنید."
         } catch (e: Exception) {
             status.text = "بازکردن سرویس چاپ اندروید ناموفق بود: ${e.message ?: "خطای نامشخص"}"
         }
@@ -383,7 +386,7 @@ class MainActivity : Activity() {
             status.text = "ابتدا یک فایل PDF انتخاب کنید."
             return
         }
-        status.text = "در حال تبدیل صفحات PDF به رستر تک‌رنگ ۳۰۰dpi ..."
+        status.text = "در حال تبدیل صفحات PDF به رستر تک‌رنگ ۶۰۰dpi ..."
         worker.execute {
             val resultText = try {
                 val result = PdfRasterizer(contentResolver, cacheDir).rasterize(uri, 600)
@@ -395,7 +398,7 @@ class MainActivity : Activity() {
                         append("صفحه ${index + 1}: ${page.width}×${page.height} پیکسل، ${page.bytes} بایت\n")
                     }
                     append("حجم کل رسترها: $totalBytes بایت\n")
-                    append("این فایل‌ها داده میانی PBM هستند و هنوز ZjStream قابل چاپ نیستند.")
+                    append("این فایل‌ها داده میانی PBM هستند؛ هنگام چاپ مستقیم USB با موتور foo2zjs به ZjStream تبدیل می‌شوند.")
                 }.also { rasterSummary = it }
             } catch (e: Exception) {
                 "تبدیل PDF ناموفق بود: ${e.message ?: "خطای نامشخص"}"
