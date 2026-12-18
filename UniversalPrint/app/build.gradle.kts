@@ -6,15 +6,15 @@ plugins {
 android {
     namespace = "com.universalprint.app"
     compileSdk = 35
+    ndkVersion = "27.2.12479018"
 
     defaultConfig {
         applicationId = "com.universalprint.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 13
+        versionCode = 14
         versionName = "0.11.0"
         ndk { abiFilters += listOf("arm64-v8a") }
-        externalNativeBuild { cmake { cppFlags += "" } }
     }
     externalNativeBuild {
         cmake { path = file("../native/foo2zjs/CMakeLists.txt") }
