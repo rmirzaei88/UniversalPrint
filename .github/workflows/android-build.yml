@@ -39,6 +39,17 @@ jobs:
       - name: Validate and build debug APK
         working-directory: UniversalPrint
         run: gradle --no-daemon --stacktrace clean assembleDebug
+      - name: Verify APK native engine
+        working-directory: UniversalPrint
+        shell: bash
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          unzip -t "$APK"
+          unzip -p "$APK" lib/arm64-v8a/libfoo2zjs.so > /tmp/libfoo2zjs.so
+          test "$(od -An -tx1 -N4 /tmp/libfoo2zjs.so | tr -d ' \\n')" = "7f454c46"
+          strings /tmp/libfoo2zjs.so | grep -q 'Java_com_universalprint_app_Foo2zjsEngine_nativeConvert'
+          strings /tmp/libfoo2zjs.so | grep -q 'foo2zjs_main'
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
