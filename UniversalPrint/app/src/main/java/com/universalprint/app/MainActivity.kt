@@ -41,6 +41,7 @@ class MainActivity : Activity() {
     private lateinit var usb: UsbPrinterManager
     private lateinit var status: TextView
     private var selectedPdf: Uri? = null
+    private var selectedImage = false
     private var selectedFirmware: Uri? = null
     private var rasterSummary: String? = null
     private val worker = Executors.newSingleThreadExecutor()
@@ -103,7 +104,7 @@ class MainActivity : Activity() {
         }
         header.addView(TextView(this).apply { text = "UNIVERSAL PRINT"; textSize = 12f; letterSpacing = 0.18f; setTextColor(android.graphics.Color.rgb(175, 218, 241)) })
         header.addView(TextView(this).apply { text = "چاپ آسان، مستقیم و بی‌دردسر"; textSize = 23f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(android.graphics.Color.WHITE); setPadding(0, dp(8), 0, dp(5)) })
-        header.addView(TextView(this).apply { text = "نسخه 0.13.1  •  اتصال USB و چاپ PDF"; textSize = 13f; setTextColor(android.graphics.Color.rgb(221, 235, 246)) })
+        header.addView(TextView(this).apply { text = "نسخه 0.14.0  •  چاپ PDF، عکس و اسناد"; textSize = 13f; setTextColor(android.graphics.Color.rgb(221, 235, 246)) })
         page.addView(header, LinearLayout.LayoutParams(-1, -2))
         val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(16), dp(18), dp(16)); background = rounded(android.graphics.Color.WHITE, 20, android.graphics.Color.rgb(226, 233, 241)) }
         card.addView(TextView(this).apply { text = "وضعیت دستگاه"; textSize = 15f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(android.graphics.Color.rgb(37, 54, 75)) })
@@ -116,8 +117,11 @@ class MainActivity : Activity() {
         addUiButton(page, "دریافت خودکار Firmware HP 1020", true) { downloadHp1020Firmware() }
         addUiButton(page, "واردکردن Firmware از حافظه گوشی", false) { chooseFirmware() }
         addUiButton(page, "ارسال مجدد Firmware", false) { uploadFirmware() }
-        addUiSection(page, "۲. انتخاب و چاپ سند", "فایل PDF را انتخاب کن و چاپ مستقیم را اجرا کن.")
+        addUiSection(page, "۲. انتخاب و چاپ سند", "PDF و عکس را مستقیم انتخاب کن؛ برای Word از WPS Office خروجی PDF بگیر.")
         addUiButton(page, "انتخاب فایل PDF", true) { choosePdf() }
+        addUiButton(page, "انتخاب عکس", false) { chooseImage() }
+        addUiButton(page, "انتخاب فایل Word در WPS Office", false) { chooseWord() }
+        addUiButton(page, "پیش‌نمایش قبل از چاپ", false) { showPdfPreview() }
         addUiButton(page, "چاپ مستقیم USB • HP LaserJet 1020", true) { printHp1020Usb() }
         addUiButton(page, "بررسی فایل PDF", false) { inspectPdf() }
         addUiButton(page, "آماده‌سازی تصویر چاپ ۶۰۰dpi", false) { preparePdfRaster() }
@@ -196,6 +200,119 @@ class MainActivity : Activity() {
             type = "application/pdf"
         }
         startActivityForResult(intent, REQUEST_PDF)
+    }
+
+    private fun chooseImage() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+        }
+        startActivityForResult(intent, REQUEST_IMAGE)
+    }
+
+    private fun chooseWord() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        }
+        startActivityForResult(intent, REQUEST_WORD)
+    }
+
+    private fun openWordInWps(uri: Uri) {
+        val view = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, contentResolver.getType(uri) ?: "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            startActivity(view)
+            status.text = "فایل در برنامه سازگار مانند WPS Office باز شد. در WPS خروجی PDF بگیر؛ سپس PDF را در Universal Print انتخاب و چاپ کن."
+        } catch (_: Exception) {
+            status.text = "برنامه‌ای برای بازکردن فایل Word پیدا نشد. WPS Office را به‌روزرسانی کن یا فایل را از داخل WPS باز کن."
+        }
+    }
+
+    private fun showPdfPreview() {
+        val uri = selectedPdf
+        if (uri == null || selectedImage) {
+            status.text = "برای پیش‌نمایش PDF، ابتدا یک فایل PDF انتخاب کن."
+            return
+        }
+        val image = android.widget.ImageView(this).apply {
+            adjustViewBounds = true
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            setBackgroundColor(android.graphics.Color.rgb(238, 241, 245))
+        }
+        val pageLabel = TextView(this).apply {
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setTextColor(android.graphics.Color.DKGRAY)
+        }
+        val previous = Button(this).apply { text = "صفحه قبل"; isAllCaps = false }
+        val next = Button(this).apply { text = "صفحه بعد"; isAllCaps = false }
+        val print = Button(this).apply { text = "تأیید و چاپ"; isAllCaps = false }
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            addView(previous, LinearLayout.LayoutParams(0, dp(48), 1f))
+            addView(next, LinearLayout.LayoutParams(0, dp(48), 1f))
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(12), dp(12), dp(8))
+            addView(pageLabel, LinearLayout.LayoutParams(-1, dp(32)))
+            addView(image, LinearLayout.LayoutParams(-1, 0, 1f))
+            addView(controls, LinearLayout.LayoutParams(-1, dp(50)))
+            addView(print, LinearLayout.LayoutParams(-1, dp(50)))
+        }
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle("پیش‌نمایش سند")
+            .setView(content)
+            .setNegativeButton("بستن", null)
+            .create()
+        var pageIndex = 0
+        var pageCount = 0
+        fun renderPreview() {
+            pageLabel.text = "در حال آماده‌سازی پیش‌نمایش..."
+            worker.execute {
+                var preview: Bitmap? = null
+                var count = 0
+                try {
+                    val fd = contentResolver.openFileDescriptor(uri, "r") ?: throw IOException("باز کردن PDF ناموفق بود")
+                    fd.use { descriptor ->
+                        PdfRenderer(descriptor).use { renderer ->
+                            count = renderer.pageCount
+                            if (pageIndex !in 0 until count) throw IOException("شماره صفحه معتبر نیست")
+                            renderer.openPage(pageIndex).use { page ->
+                                val scale = minOf(900f / page.width, 1200f / page.height)
+                                val w = maxOf(1, (page.width * scale).toInt())
+                                val h = maxOf(1, (page.height * scale).toInt())
+                                preview = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                                preview!!.eraseColor(android.graphics.Color.WHITE)
+                                page.render(preview, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                            }
+                        }
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread { pageLabel.text = "پیش‌نمایش ناموفق بود: ${e.message}" }
+                    return@execute
+                }
+                runOnUiThread {
+                    if (dialog.isShowing) {
+                        pageCount = count
+                        image.setImageBitmap(preview)
+                        pageLabel.text = "صفحه ${pageIndex + 1} از $pageCount"
+                        previous.isEnabled = pageIndex > 0
+                        next.isEnabled = pageIndex < pageCount - 1
+                    } else preview?.recycle()
+                }
+            }
+        }
+        previous.setOnClickListener { if (pageIndex > 0) { pageIndex--; renderPreview() } }
+        next.setOnClickListener { if (pageIndex < pageCount - 1) { pageIndex++; renderPreview() } }
+        print.setOnClickListener { dialog.dismiss(); printHp1020Usb() }
+        dialog.setOnShowListener { renderPreview() }
+        dialog.show()
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.92f).toInt(), (resources.displayMetrics.heightPixels * 0.82f).toInt())
     }
 
     /**
@@ -461,7 +578,8 @@ class MainActivity : Activity() {
         status.text = "در حال رندر PDF با وضوح ۶۰۰dpi و ساخت ZjStream؛ لطفاً کابل را جدا نکنید."
         worker.execute {
             val result = try {
-                val raster = PdfRasterizer(contentResolver, cacheDir).rasterize(uri, 600)
+                val rasterizer = PdfRasterizer(contentResolver, cacheDir)
+                val raster = if (selectedImage) rasterizer.rasterizeImage(uri, 600) else rasterizer.rasterize(uri, 600)
                 val engine = Foo2zjsEngine()
                 val jobDir = File(cacheDir, "foo2zjs-jobs").apply { mkdirs() }
                 val report = StringBuilder("تعداد صفحات: ${raster.pages.size}\n")
@@ -544,7 +662,7 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode == RESULT_OK && data?.data != null &&
-            (requestCode == REQUEST_PDF || requestCode == REQUEST_FIRMWARE)) {
+            (requestCode == REQUEST_PDF || requestCode == REQUEST_FIRMWARE || requestCode == REQUEST_IMAGE || requestCode == REQUEST_WORD)) {
             val uri = data.data!!
             try {
                 val flags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
@@ -552,10 +670,15 @@ class MainActivity : Activity() {
             } catch (_: Exception) {
                 // Some document providers return a temporary, non-persistable grant.
             }
-            if (requestCode == REQUEST_PDF) {
+            if (requestCode == REQUEST_WORD) {
+                openWordInWps(uri)
+                return
+            } else if (requestCode == REQUEST_PDF || requestCode == REQUEST_IMAGE) {
                 selectedPdf = uri
+                selectedImage = requestCode == REQUEST_IMAGE
                 rasterSummary = null
-                status.text = "PDF انتخاب شد: ${queryDisplayName(uri) ?: uri.lastPathSegment}\nبرای بررسی تعداد صفحات، دکمه بررسی PDF را بزنید."
+                val kind = if (selectedImage) "تصویر" else "PDF"
+                status.text = "$kind انتخاب شد: ${queryDisplayName(uri) ?: uri.lastPathSegment}\nصفحه روی کاغذ A4 و بدون برش تنظیم می‌شود."
             } else {
                 val pickedName = queryDisplayName(uri)
                 if (pickedName == null || !pickedName.equals("sihp1020.dl", ignoreCase = true)) {
@@ -595,6 +718,8 @@ class MainActivity : Activity() {
     companion object {
         private const val REQUEST_PDF = 2001
         private const val REQUEST_FIRMWARE = 2002
+        private const val REQUEST_IMAGE = 2003
+        private const val REQUEST_WORD = 2004
         private const val MIN_FIRMWARE_BYTES = 100L * 1024L
         private const val MAX_FIRMWARE_BYTES = 256L * 1024L
     }
