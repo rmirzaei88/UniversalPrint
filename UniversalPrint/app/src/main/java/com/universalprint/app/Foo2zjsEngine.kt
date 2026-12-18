@@ -18,17 +18,29 @@ class Foo2zjsEngine {
         check(result == 0 && output.isFile && output.length() >= ZJ_HEADER.size) {
             "تبدیل PBM به ZjStream ناموفق بود (کد $result)."
         }
-        val header = ByteArray(ZJ_HEADER.size)
-        FileInputStream(output).use { stream ->
+        // HP 1020 streams begin with a PJL job preamble. foo2zjs writes
+        // the four-byte ZjStream magic only after that preamble, not at byte 0.
+        // Match zjsdecode behavior: skip the PJL prefix and locate JZJZ near start.
+        val prefix = ByteArray(4096)
+        val prefixLength = FileInputStream(output).use { stream ->
             var offset = 0
-            while (offset < header.size) {
-                val count = stream.read(header, offset, header.size - offset)
-                check(count > 0) { "سرآیند خروجی ZjStream ناقص است." }
+            while (offset < prefix.size) {
+                val count = stream.read(prefix, offset, prefix.size - offset)
+                if (count < 0) break
                 offset += count
             }
+            offset
         }
-        check(header.contentEquals(ZJ_HEADER)) {
-            "خروجی موتور سرآیند معتبر ZjStream (JZJZ) ندارد."
+        val magicOffset = (0..(prefixLength - ZJ_HEADER.size).coerceAtLeast(-1))
+            .firstOrNull { offset ->
+                prefix[offset] == ZJ_HEADER[0] &&
+                    prefix[offset + 1] == ZJ_HEADER[1] &&
+                    prefix[offset + 2] == ZJ_HEADER[2] &&
+                    prefix[offset + 3] == ZJ_HEADER[3]
+            }
+        check(magicOffset != null) {
+            val sample = prefix.take(minOf(prefixLength, 24)).joinToString(" ") { "%02X".format(it) }
+            "امضای ZjStream در ابتدای خروجی پیدا نشد؛ کد موتور: $result، بایت‌های اول: $sample"
         }
     }
 
