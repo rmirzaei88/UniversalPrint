@@ -40,6 +40,8 @@ class MainActivity : Activity() {
     private val worker = Executors.newSingleThreadExecutor()
     private var selectedDevice: UsbDevice? = null
     private var firmwareTransferredThisSession = false
+    private var firmwareUploadInProgress = false
+    private val savedFirmwareFile: File by lazy { File(filesDir, "firmware/sihp1020.dl") }
     private val permissionAction by lazy { "$packageName.USB_PERMISSION" }
 
     private val usbReceiver = object : BroadcastReceiver() {
@@ -59,43 +61,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         usb = UsbPrinterManager(this)
-        val layout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(32, 40, 32, 32)
-            gravity = Gravity.TOP
-        }
-        val title = TextView(this).apply { text = "Universal Print 0.11.0"; textSize = 25f }
-        status = TextView(this).apply {
-            text = "پرینتر را با کابل OTG وصل کنید."
-            textSize = 16f
-            setPadding(0, 24, 0, 24)
-        }
-        layout.addView(title)
-        layout.addView(status)
-        layout.addView(Button(this).apply { text = "جستجوی پرینتر USB"; setOnClickListener { scanPrinters() } })
-        layout.addView(Button(this).apply { text = "آزمایش دسترسی USB"; setOnClickListener { testUsbAccess() } })
-        layout.addView(Button(this).apply { text = "انتخاب فایل PDF"; setOnClickListener { choosePdf() } })
-        layout.addView(Button(this).apply {
-            text = "چاپ PDF با سرویس چاپ اندروید (Wi-Fi / شبکه)"
-            setOnClickListener { printPdfWithAndroidService() }
-        })
-        layout.addView(Button(this).apply { text = "انتخاب Firmware مخصوص HP 1020 (.dl)"; setOnClickListener { chooseFirmware() } })
-        layout.addView(Button(this).apply { text = "ارسال Firmware به پرینتر"; setOnClickListener { uploadFirmware() } })
-        layout.addView(Button(this).apply {
-            text = "بررسی فایل PDF"
-            setOnClickListener { inspectPdf() }
-        })
-        layout.addView(Button(this).apply {
-            text = "تبدیل PDF به رستر سیاه‌وسفید ۶۰۰dpi"
-            setOnClickListener { preparePdfRaster() }
-        })
-        layout.addView(Button(this).apply {
-            text = "چاپ مستقیم USB (HP LaserJet 1020)"
-            setOnClickListener { printHp1020Usb() }
-        })
-        val scroll = ScrollView(this).apply { addView(layout) }
-        setContentView(scroll)
-
+        buildModernUi()
         val filter = IntentFilter().apply {
             addAction(permissionAction)
             addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
@@ -104,6 +70,70 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(usbReceiver, filter, RECEIVER_NOT_EXPORTED)
         else @Suppress("DEPRECATION") registerReceiver(usbReceiver, filter)
         scanPrinters()
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun rounded(color: Int, radius: Int = 18, stroke: Int? = null): android.graphics.drawable.Drawable =
+        android.graphics.drawable.GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+            if (stroke != null) setStroke(dp(1), stroke)
+        }
+
+    private fun buildModernUi() {
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(18), dp(18), dp(28))
+            setBackgroundColor(android.graphics.Color.rgb(244, 247, 251))
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(24), dp(22), dp(24))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(android.graphics.Color.rgb(19, 42, 77), android.graphics.Color.rgb(30, 104, 145))
+            ).apply { cornerRadius = dp(24).toFloat() }
+        }
+        header.addView(TextView(this).apply { text = "UNIVERSAL PRINT"; textSize = 12f; letterSpacing = 0.18f; setTextColor(android.graphics.Color.rgb(175, 218, 241)) })
+        header.addView(TextView(this).apply { text = "چاپ آسان، مستقیم و بی‌دردسر"; textSize = 23f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(android.graphics.Color.WHITE); setPadding(0, dp(8), 0, dp(5)) })
+        header.addView(TextView(this).apply { text = "نسخه 0.12.0  •  اتصال USB و چاپ PDF"; textSize = 13f; setTextColor(android.graphics.Color.rgb(221, 235, 246)) })
+        page.addView(header, LinearLayout.LayoutParams(-1, -2))
+        val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(16), dp(18), dp(16)); background = rounded(android.graphics.Color.WHITE, 20, android.graphics.Color.rgb(226, 233, 241)) }
+        card.addView(TextView(this).apply { text = "وضعیت دستگاه"; textSize = 15f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(android.graphics.Color.rgb(37, 54, 75)) })
+        status = TextView(this).apply { text = "برای شروع، پرینتر را با کابل OTG وصل کنید."; textSize = 14f; setTextColor(android.graphics.Color.rgb(74, 91, 111)); setLineSpacing(dp(3).toFloat(), 1f); setPadding(0, dp(10), 0, 0) }
+        card.addView(status)
+        page.addView(card, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
+        addUiSection(page, "۱. اتصال و آماده‌سازی", "پرینتر را روشن و با کابل OTG به گوشی متصل کن.")
+        addUiButton(page, "جستجوی پرینتر USB", true) { scanPrinters() }
+        addUiButton(page, "آزمایش دسترسی USB", false) { testUsbAccess() }
+        addUiButton(page, "واردکردن یک‌باره Firmware چاپگر", false) { chooseFirmware() }
+        addUiButton(page, "ارسال مجدد Firmware", false) { uploadFirmware() }
+        addUiSection(page, "۲. انتخاب و چاپ سند", "فایل PDF را انتخاب کن و چاپ مستقیم را اجرا کن.")
+        addUiButton(page, "انتخاب فایل PDF", true) { choosePdf() }
+        addUiButton(page, "چاپ مستقیم USB • HP LaserJet 1020", true) { printHp1020Usb() }
+        addUiButton(page, "بررسی فایل PDF", false) { inspectPdf() }
+        addUiButton(page, "آماده‌سازی تصویر چاپ ۶۰۰dpi", false) { preparePdfRaster() }
+        addUiButton(page, "چاپ از سرویس اندروید / شبکه", false) { printPdfWithAndroidService() }
+        page.addView(TextView(this).apply { text = "Universal Print • چاپگرهای USB"; textSize = 11f; gravity = Gravity.CENTER; setTextColor(android.graphics.Color.rgb(128, 143, 160)); setPadding(0, dp(22), 0, 0) })
+        setContentView(ScrollView(this).apply { isFillViewport = true; clipToPadding = false; setPadding(0, 0, 0, dp(8)); addView(page) })
+    }
+
+    private fun addUiSection(parent: LinearLayout, heading: String, subtitle: String) {
+        parent.addView(TextView(this).apply { text = heading; textSize = 17f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(android.graphics.Color.rgb(34, 52, 74)); setPadding(dp(3), dp(22), dp(3), dp(4)) })
+        parent.addView(TextView(this).apply { text = subtitle; textSize = 12f; setTextColor(android.graphics.Color.rgb(111, 126, 144)); setPadding(dp(3), 0, dp(3), dp(8)) })
+    }
+
+    private fun addUiButton(parent: LinearLayout, label: String, primary: Boolean, action: () -> Unit) {
+        val bg = if (primary) android.graphics.Color.rgb(28, 91, 137) else android.graphics.Color.WHITE
+        val fg = if (primary) android.graphics.Color.WHITE else android.graphics.Color.rgb(40, 65, 91)
+        val button = Button(this).apply {
+            text = label; textSize = 14f; isAllCaps = false; setTextColor(fg)
+            background = rounded(bg, 15, if (primary) null else android.graphics.Color.rgb(222, 230, 239))
+            stateListAnimator = null; setPadding(dp(12), dp(7), dp(12), dp(7))
+            setOnClickListener { action() }
+        }
+        parent.addView(button, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(7) })
     }
 
     private fun scanPrinters() {
@@ -137,6 +167,7 @@ class MainActivity : Activity() {
             append("تعداد رابط‌ها: ${device.interfaceCount}\nنقاط اتصال (Endpoint): ${endpoints.size}\n")
             append(endpoints.joinToString("\n") { "IF ${it.interfaceId} / ${it.direction} / ${it.type} / آدرس ${it.endpointAddress}" })
         }
+        if (hp && usb.hasPermission(device)) maybeAutoUploadFirmware(device)
     }
 
     private fun testUsbAccess() {
@@ -295,41 +326,38 @@ class MainActivity : Activity() {
 
     private fun uploadFirmware() {
         val device = selectedDevice
-        val uri = selectedFirmware
-        if (device == null || uri == null) {
-            status.text = "ابتدا HP LaserJet 1020 را شناسایی و فایل Firmware با پسوند .dl را انتخاب کنید."
+        if (device == null) { status.text = "ابتدا پرینتر را شناسایی کن."; return }
+        if (!savedFirmwareFile.isFile) { status.text = "Firmware هنوز وارد برنامه نشده؛ فایل sihp1020.dl را فقط یک‌بار وارد کن."; chooseFirmware(); return }
+        if (device.vendorId != UsbPrinterManager.HP_VENDOR_ID || device.productId != UsbPrinterManager.HP_LASERJET_1020_PRODUCT_ID) { status.text = "این دستگاه HP LaserJet 1020 نیست؛ ارسال متوقف شد."; return }
+        if (!usb.hasPermission(device)) { status.text = "ابتدا مجوز USB را صادر کن."; return }
+        transferSavedFirmware(device, false)
+    }
+
+    private fun maybeAutoUploadFirmware(device: UsbDevice) {
+        if (firmwareTransferredThisSession || firmwareUploadInProgress) return
+        if (!savedFirmwareFile.isFile || savedFirmwareFile.length() <= 0L) {
+            status.text = status.text.toString() + "\n\nبرای ارسال خودکار، فایل sihp1020.dl را فقط یک‌بار وارد برنامه کن."
             return
         }
-        if (device.vendorId != UsbPrinterManager.HP_VENDOR_ID || device.productId != UsbPrinterManager.HP_LASERJET_1020_PRODUCT_ID) {
-            status.text = "دستگاه متصل HP LaserJet 1020 نیست؛ ارسال متوقف شد."
-            return
-        }
-        val fileName = queryDisplayName(uri)
-        if (fileName == null || !fileName.equals("sihp1020.dl", ignoreCase = true)) {
-            status.text = "فقط فایل Firmware رسمی HP LaserJet 1020 با نام دقیق sihp1020.dl پذیرفته می‌شود؛ فایل‌های IMG یا Firmware مدل‌های دیگر ارسال نمی‌شوند."
-            return
-        }
-        val fileSize = try {
-            contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length }
-        } catch (_: Exception) { null }
-        if (fileSize == 0L || (fileSize != null && fileSize > MAX_FIRMWARE_BYTES)) {
-            status.text = "اندازه فایل Firmware معتبر نیست یا بیش از حد مجاز است."
-            return
-        }
-        status.text = "در حال بررسی و آماده‌سازی انتقال $fileName${fileSize?.let { " (${it} بایت)" } ?: ""} ... پرینتر را جدا نکنید."
+        transferSavedFirmware(device, true)
+    }
+
+    private fun transferSavedFirmware(device: UsbDevice, automatic: Boolean) {
+        if (firmwareUploadInProgress || firmwareTransferredThisSession) return
+        firmwareUploadInProgress = true
+        status.text = if (automatic) "Firmware ذخیره‌شده پیدا شد؛ در حال ارسال خودکار..." else "در حال ارسال Firmware؛ پرینتر را جدا نکن."
         worker.execute {
             val result = try {
-                contentResolver.openInputStream(uri)?.use { stream ->
-                    usb.uploadHp1020Firmware(device, fileName, stream) { sent ->
+                FileInputStream(savedFirmwareFile).use { input ->
+                    usb.uploadHp1020Firmware(device, "sihp1020.dl", input) { sent ->
                         runOnUiThread { status.text = "در حال ارسال Firmware: $sent بایت" }
                     }
-                } ?: "باز کردن فایل Firmware ناموفق بود."
-            } catch (e: Exception) {
-                "خطا در انتقال Firmware: ${e.message ?: "نامشخص"}"
-            }
+                }
+            } catch (e: Exception) { "خطا در انتقال Firmware: ${e.message ?: "نامشخص"}" }
             runOnUiThread {
+                firmwareUploadInProgress = false
                 if (result.contains("به پایان رسید")) firmwareTransferredThisSession = true
-                status.text = result
+                status.text = (if (automatic) "ارسال خودکار Firmware\n" else "") + result
             }
         }
     }
@@ -454,8 +482,26 @@ class MainActivity : Activity() {
                 rasterSummary = null
                 status.text = "PDF انتخاب شد: ${queryDisplayName(uri) ?: uri.lastPathSegment}\nبرای بررسی تعداد صفحات، دکمه بررسی PDF را بزنید."
             } else {
-                selectedFirmware = uri
-                status.text = "فایل Firmware انتخاب شد: ${queryDisplayName(uri) ?: uri.lastPathSegment}\nفقط فایل .dl معتبر و مخصوص HP LaserJet 1020 را ارسال کنید."
+                val pickedName = queryDisplayName(uri)
+                if (pickedName == null || !pickedName.equals("sihp1020.dl", ignoreCase = true)) {
+                    status.text = "نام فایل باید دقیقاً sihp1020.dl باشد. فایل دیگری ذخیره نشد."
+                    return
+                }
+                try {
+                    savedFirmwareFile.parentFile?.mkdirs()
+                    contentResolver.openInputStream(uri)?.use { input ->
+                        FileOutputStream(savedFirmwareFile).use { output -> input.copyTo(output) }
+                    } ?: throw IOException("خواندن فایل انتخاب‌شده ناموفق بود")
+                    if (savedFirmwareFile.length() <= 0L || savedFirmwareFile.length() > MAX_FIRMWARE_BYTES) {
+                        savedFirmwareFile.delete()
+                        throw IOException("حجم Firmware معتبر نیست")
+                    }
+                    firmwareTransferredThisSession = false
+                    status.text = "Firmware یک‌بار وارد و در حافظه داخلی ذخیره شد؛ پس از اتصال پرینتر، ارسال خودکار انجام می‌شود."
+                    selectedDevice?.let { if (usb.hasPermission(it)) maybeAutoUploadFirmware(it) }
+                } catch (e: Exception) {
+                    status.text = "ذخیره Firmware ناموفق بود: ${e.message ?: "خطای نامشخص"}"
+                }
             }
         }
     }
