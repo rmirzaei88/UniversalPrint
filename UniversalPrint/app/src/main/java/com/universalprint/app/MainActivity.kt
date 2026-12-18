@@ -243,8 +243,41 @@ class MainActivity : Activity() {
         }
         val image = android.widget.ImageView(this).apply {
             adjustViewBounds = true
-            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            scaleType = android.widget.ImageView.ScaleType.MATRIX
             setBackgroundColor(android.graphics.Color.rgb(238, 241, 245))
+        }
+        val imageTransform = android.graphics.Matrix()
+        var zoomScale = 1f
+        var lastTouchX = 0f
+        var lastTouchY = 0f
+        val scaleDetector = android.view.ScaleGestureDetector(this,
+            object : android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                override fun onScale(detector: android.view.ScaleGestureDetector): Boolean {
+                    val nextScale = (zoomScale * detector.scaleFactor).coerceIn(1f, 5f)
+                    val factor = nextScale / zoomScale
+                    imageTransform.postScale(factor, factor, detector.focusX, detector.focusY)
+                    zoomScale = nextScale
+                    image.imageMatrix = imageTransform
+                    return true
+                }
+            })
+        image.setOnTouchListener { _, event ->
+            scaleDetector.onTouchEvent(event)
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    lastTouchX = event.x
+                    lastTouchY = event.y
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    if (!scaleDetector.isInProgress && zoomScale > 1f) {
+                        imageTransform.postTranslate(event.x - lastTouchX, event.y - lastTouchY)
+                        image.imageMatrix = imageTransform
+                    }
+                    lastTouchX = event.x
+                    lastTouchY = event.y
+                }
+            }
+            true
         }
         val pageLabel = TextView(this).apply {
             textSize = 13f
@@ -305,7 +338,10 @@ class MainActivity : Activity() {
                     if (dialog.isShowing) {
                         pageCount = count
                         image.setImageBitmap(preview)
-                        pageLabel.text = "صفحه ${pageIndex + 1} از $pageCount"
+                        imageTransform.reset()
+                        zoomScale = 1f
+                        image.imageMatrix = imageTransform
+                        pageLabel.text = "صفحه ${pageIndex + 1} از $pageCount  •  برای زوم دو انگشت را باز کن"
                         previous.isEnabled = pageIndex > 0
                         next.isEnabled = pageIndex < pageCount - 1
                     } else preview?.recycle()
