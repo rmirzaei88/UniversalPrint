@@ -91,43 +91,88 @@ class MainActivity : Activity() {
     private fun buildModernUi() {
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(18), dp(18), dp(28))
+            setPadding(dp(16), dp(16), dp(16), dp(24))
             setBackgroundColor(android.graphics.Color.rgb(244, 247, 251))
         }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(24), dp(22), dp(24))
+            gravity = Gravity.CENTER
+            setPadding(dp(18), dp(18), dp(18), dp(20))
             background = android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
                 intArrayOf(android.graphics.Color.rgb(19, 42, 77), android.graphics.Color.rgb(30, 104, 145))
             ).apply { cornerRadius = dp(24).toFloat() }
         }
-        header.addView(TextView(this).apply { text = "UNIVERSAL PRINT"; textSize = 12f; letterSpacing = 0.18f; setTextColor(android.graphics.Color.rgb(175, 218, 241)) })
-        header.addView(TextView(this).apply { text = "چاپ آسان، مستقیم و بی‌دردسر"; textSize = 23f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(android.graphics.Color.WHITE); setPadding(0, dp(8), 0, dp(5)) })
-        header.addView(TextView(this).apply { text = "نسخه 0.14.0  •  چاپ PDF، عکس و اسناد"; textSize = 13f; setTextColor(android.graphics.Color.rgb(221, 235, 246)) })
+        header.addView(TextView(this).apply {
+            text = "📱  ━━━━━━━━━  🖨"
+            textSize = 29f
+            gravity = Gravity.CENTER
+            setTextColor(android.graphics.Color.WHITE)
+        }, LinearLayout.LayoutParams(-1, dp(58)))
+        header.addView(TextView(this).apply { text = "UNIVERSAL PRINT"; textSize = 13f; letterSpacing = 0.18f; gravity = Gravity.CENTER; setTextColor(android.graphics.Color.rgb(175, 218, 241)) })
+        header.addView(TextView(this).apply { text = "چاپ مستقیم از گوشی"; textSize = 22f; gravity = Gravity.CENTER; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(android.graphics.Color.WHITE); setPadding(0, dp(7), 0, dp(4)) })
+        header.addView(TextView(this).apply { text = "نسخه 0.15.0  •  چاپ PDF و عکس"; textSize = 12f; gravity = Gravity.CENTER; setTextColor(android.graphics.Color.rgb(221, 235, 246)) })
         page.addView(header, LinearLayout.LayoutParams(-1, -2))
-        val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(16), dp(18), dp(16)); background = rounded(android.graphics.Color.WHITE, 20, android.graphics.Color.rgb(226, 233, 241)) }
+        val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(14)); background = rounded(android.graphics.Color.WHITE, 20, android.graphics.Color.rgb(226, 233, 241)) }
         card.addView(TextView(this).apply { text = "وضعیت دستگاه"; textSize = 15f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(android.graphics.Color.rgb(37, 54, 75)) })
-        status = TextView(this).apply { text = "برای شروع، پرینتر را با کابل OTG وصل کنید."; textSize = 14f; setTextColor(android.graphics.Color.rgb(74, 91, 111)); setLineSpacing(dp(3).toFloat(), 1f); setPadding(0, dp(10), 0, 0) }
+        status = TextView(this).apply { text = "برای شروع، پرینتر را با کابل OTG وصل کنید."; textSize = 14f; setTextColor(android.graphics.Color.rgb(74, 91, 111)); setLineSpacing(dp(3).toFloat(), 1f); setPadding(0, dp(8), 0, 0) }
         card.addView(status)
-        page.addView(card, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
-        addUiSection(page, "۱. اتصال و آماده‌سازی", "پرینتر را روشن و با کابل OTG به گوشی متصل کن.")
-        addUiButton(page, "جستجوی پرینتر USB", true) { scanPrinters() }
-        addUiButton(page, "آزمایش دسترسی USB", false) { testUsbAccess() }
-        addUiButton(page, "دریافت خودکار Firmware HP 1020", true) { downloadHp1020Firmware() }
-        addUiButton(page, "واردکردن Firmware از حافظه گوشی", false) { chooseFirmware() }
-        addUiButton(page, "ارسال مجدد Firmware", false) { uploadFirmware() }
-        addUiSection(page, "۲. انتخاب و چاپ سند", "PDF و عکس را مستقیم انتخاب کن؛ برای Word از WPS Office خروجی PDF بگیر.")
-        addUiButton(page, "انتخاب فایل PDF", true) { choosePdf() }
-        addUiButton(page, "انتخاب عکس", false) { chooseImage() }
-        addUiButton(page, "انتخاب فایل Word در WPS Office", false) { chooseWord() }
-        addUiButton(page, "پیش‌نمایش قبل از چاپ", false) { showPdfPreview() }
-        addUiButton(page, "چاپ مستقیم USB • HP LaserJet 1020", true) { printHp1020Usb() }
-        addUiButton(page, "بررسی فایل PDF", false) { inspectPdf() }
-        addUiButton(page, "آماده‌سازی تصویر چاپ ۶۰۰dpi", false) { preparePdfRaster() }
-        addUiButton(page, "چاپ از سرویس اندروید / شبکه", false) { printPdfWithAndroidService() }
-        page.addView(TextView(this).apply { text = "Universal Print • چاپگرهای USB"; textSize = 11f; gravity = Gravity.CENTER; setTextColor(android.graphics.Color.rgb(128, 143, 160)); setPadding(0, dp(22), 0, 0) })
+        page.addView(card, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
+
+        addUiSection(page, "انتخاب فایل", "فقط PDF و عکس مستقیماً داخل برنامه باز می‌شوند.")
+        val fileRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; weightSum = 3f }
+        addCompactButton(fileRow, "PDF", true, 1f) { choosePdf() }
+        addCompactButton(fileRow, "عکس JPG", false, 1f) { chooseImage() }
+        addCompactButton(fileRow, "Word", false, 1f) {
+            status.text = "پشتیبانی مستقیم از Word در نسخه آینده اضافه می‌شود. فعلاً PDF یا عکس را انتخاب کنید."
+        }
+        page.addView(fileRow, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(4) })
+        addUiButton(page, "پیش‌نمایش و چاپ", true) { showPdfPreview() }
+        addUiButton(page, "جستجوی پرینتر USB", false) { scanPrinters() }
+        addUiButton(page, "تنظیمات بیشتر  ⚙", false) { showMoreSettings() }
+        page.addView(TextView(this).apply { text = "Universal Print • اتصال USB با کابل OTG"; textSize = 11f; gravity = Gravity.CENTER; setTextColor(android.graphics.Color.rgb(128, 143, 160)); setPadding(0, dp(20), 0, 0) })
         setContentView(ScrollView(this).apply { isFillViewport = true; clipToPadding = false; setPadding(0, 0, 0, dp(8)); addView(page) })
+    }
+
+    private fun addCompactButton(parent: LinearLayout, label: String, primary: Boolean, weight: Float, action: () -> Unit) {
+        val bg = if (primary) android.graphics.Color.rgb(28, 91, 137) else android.graphics.Color.WHITE
+        val fg = if (primary) android.graphics.Color.WHITE else android.graphics.Color.rgb(40, 65, 91)
+        val button = Button(this).apply {
+            text = label; textSize = 12f; isAllCaps = false; setTextColor(fg)
+            background = rounded(bg, 12, if (primary) null else android.graphics.Color.rgb(222, 230, 239))
+            stateListAnimator = null; minHeight = 0; minimumHeight = 0
+            setPadding(dp(3), 0, dp(3), 0); setOnClickListener { action() }
+        }
+        parent.addView(button, LinearLayout.LayoutParams(0, dp(44), weight).apply {
+            marginStart = dp(3); marginEnd = dp(3)
+        })
+    }
+
+    private fun showMoreSettings() {
+        val items = arrayOf(
+            "آزمایش دستی USB",
+            "دریافت خودکار Firmware",
+            "واردکردن Firmware از حافظه گوشی",
+            "ارسال مجدد Firmware",
+            "بررسی فایل PDF",
+            "آماده‌سازی تصویر ۶۰۰dpi",
+            "چاپ از سرویس اندروید / شبکه"
+        )
+        android.app.AlertDialog.Builder(this)
+            .setTitle("تنظیمات بیشتر")
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> testUsbAccess()
+                    1 -> downloadHp1020Firmware()
+                    2 -> chooseFirmware()
+                    3 -> uploadFirmware()
+                    4 -> inspectPdf()
+                    5 -> preparePdfRaster()
+                    6 -> printPdfWithAndroidService()
+                }
+            }
+            .setNegativeButton("بستن", null)
+            .show()
     }
 
     private fun addUiSection(parent: LinearLayout, heading: String, subtitle: String) {
@@ -237,123 +282,100 @@ class MainActivity : Activity() {
 
     private fun showPdfPreview() {
         val uri = selectedPdf
-        if (uri == null || selectedImage) {
-            status.text = "برای پیش‌نمایش PDF، ابتدا یک فایل PDF انتخاب کن."
+        if (uri == null) {
+            status.text = "ابتدا یک فایل PDF یا عکس انتخاب کنید."
             return
         }
         val image = android.widget.ImageView(this).apply {
             adjustViewBounds = true
-            scaleType = android.widget.ImageView.ScaleType.MATRIX
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
             setBackgroundColor(android.graphics.Color.rgb(238, 241, 245))
         }
-        val imageTransform = android.graphics.Matrix()
-        var zoomScale = 1f
-        var lastTouchX = 0f
-        var lastTouchY = 0f
-        val scaleDetector = android.view.ScaleGestureDetector(this,
-            object : android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
-                override fun onScale(detector: android.view.ScaleGestureDetector): Boolean {
-                    val nextScale = (zoomScale * detector.scaleFactor).coerceIn(1f, 5f)
-                    val factor = nextScale / zoomScale
-                    imageTransform.postScale(factor, factor, detector.focusX, detector.focusY)
-                    zoomScale = nextScale
-                    image.imageMatrix = imageTransform
-                    return true
-                }
-            })
-        image.setOnTouchListener { _, event ->
-            scaleDetector.onTouchEvent(event)
-            when (event.actionMasked) {
-                android.view.MotionEvent.ACTION_DOWN -> {
-                    lastTouchX = event.x
-                    lastTouchY = event.y
-                }
-                android.view.MotionEvent.ACTION_MOVE -> {
-                    if (!scaleDetector.isInProgress && zoomScale > 1f) {
-                        imageTransform.postTranslate(event.x - lastTouchX, event.y - lastTouchY)
-                        image.imageMatrix = imageTransform
-                    }
-                    lastTouchX = event.x
-                    lastTouchY = event.y
-                }
-            }
-            true
-        }
         val pageLabel = TextView(this).apply {
-            textSize = 13f
-            gravity = Gravity.CENTER
+            textSize = 13f; gravity = Gravity.CENTER
             setTextColor(android.graphics.Color.DKGRAY)
         }
-        val previous = Button(this).apply { text = "صفحه قبل"; isAllCaps = false }
-        val next = Button(this).apply { text = "صفحه بعد"; isAllCaps = false }
-        val print = Button(this).apply { text = "تأیید و چاپ"; isAllCaps = false }
-        val controls = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            addView(previous, LinearLayout.LayoutParams(0, dp(48), 1f))
-            addView(next, LinearLayout.LayoutParams(0, dp(48), 1f))
+        val pageCount = if (selectedImage) 1 else try {
+            contentResolver.openFileDescriptor(uri, "r")?.use { fd -> PdfRenderer(fd).use { it.pageCount } } ?: 0
+        } catch (_: Exception) { 0 }
+        if (pageCount < 1) {
+            status.text = "خواندن فایل انتخاب‌شده ناموفق بود. لطفاً دوباره فایل را انتخاب کنید."
+            return
         }
+        val fromInput = android.widget.EditText(this).apply {
+            hint = "از صفحه"; inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            setText("1"); textSize = 14f; gravity = Gravity.CENTER
+        }
+        val toInput = android.widget.EditText(this).apply {
+            hint = "تا صفحه"; inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            setText(pageCount.toString()); textSize = 14f; gravity = Gravity.CENTER
+        }
+        val rangeRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(TextView(this@MainActivity).apply { text = "چاپ از صفحه"; textSize = 13f }, LinearLayout.LayoutParams(0, dp(44), 1f))
+            addView(fromInput, LinearLayout.LayoutParams(0, dp(44), 1f))
+            addView(TextView(this@MainActivity).apply { text = "تا"; textSize = 13f; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(28), dp(44)))
+            addView(toInput, LinearLayout.LayoutParams(0, dp(44), 1f))
+        }
+        val print = Button(this).apply { text = "چاپ صفحات انتخاب‌شده"; isAllCaps = false }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(12), dp(12), dp(8))
+            setPadding(dp(12), dp(10), dp(12), dp(8))
             addView(pageLabel, LinearLayout.LayoutParams(-1, dp(32)))
             addView(image, LinearLayout.LayoutParams(-1, 0, 1f))
-            addView(controls, LinearLayout.LayoutParams(-1, dp(50)))
+            addView(rangeRow, LinearLayout.LayoutParams(-1, dp(48)))
             addView(print, LinearLayout.LayoutParams(-1, dp(50)))
         }
         val dialog = android.app.AlertDialog.Builder(this)
-            .setTitle("پیش‌نمایش سند")
+            .setTitle(if (selectedImage) "پیش‌نمایش عکس" else "پیش‌نمایش PDF")
             .setView(content)
             .setNegativeButton("بستن", null)
             .create()
-        var pageIndex = 0
-        var pageCount = 0
-        fun renderPreview() {
-            pageLabel.text = "در حال آماده‌سازی پیش‌نمایش..."
+        pageLabel.text = if (selectedImage) "عکس انتخاب‌شده • یک صفحه A4" else "تعداد صفحات فایل: $pageCount"
+        print.setOnClickListener {
+            val first = fromInput.text.toString().toIntOrNull() ?: 1
+            val last = toInput.text.toString().toIntOrNull() ?: pageCount
+            if (first < 1 || last < first || last > pageCount) {
+                android.widget.Toast.makeText(this, "بازه صفحات معتبر نیست؛ از ۱ تا $pageCount وارد کنید.", android.widget.Toast.LENGTH_LONG).show()
+                return@setOnClickListener
+            }
+            dialog.dismiss()
+            printHp1020Usb(first, last)
+        }
+        dialog.setOnShowListener {
             worker.execute {
-                var preview: Bitmap? = null
-                var count = 0
+                var bitmap: Bitmap? = null
                 try {
-                    val fd = contentResolver.openFileDescriptor(uri, "r") ?: throw IOException("باز کردن PDF ناموفق بود")
-                    fd.use { descriptor ->
-                        PdfRenderer(descriptor).use { renderer ->
-                            count = renderer.pageCount
-                            if (pageIndex !in 0 until count) throw IOException("شماره صفحه معتبر نیست")
-                            renderer.openPage(pageIndex).use { page ->
-                                val scale = minOf(900f / page.width, 1200f / page.height)
-                                val w = maxOf(1, (page.width * scale).toInt())
-                                val h = maxOf(1, (page.height * scale).toInt())
-                                val rendered = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-                                rendered.eraseColor(android.graphics.Color.WHITE)
-                                page.render(rendered, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                                preview = rendered
+                    if (selectedImage) {
+                        val opts = BitmapFactory.Options().apply { inSampleSize = 2; inPreferredConfig = Bitmap.Config.ARGB_8888 }
+                        bitmap = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+                            ?: throw IOException("خواندن عکس ناموفق بود")
+                    } else {
+                        val fd = contentResolver.openFileDescriptor(uri, "r") ?: throw IOException("باز کردن PDF ناموفق بود")
+                        fd.use { descriptor ->
+                            PdfRenderer(descriptor).use { renderer ->
+                                renderer.openPage(0).use { sourcePage ->
+                                    val scale = minOf(900f / sourcePage.width, 1200f / sourcePage.height)
+                                    val w = maxOf(1, (sourcePage.width * scale).toInt())
+                                    val h = maxOf(1, (sourcePage.height * scale).toInt())
+                                    bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                                    bitmap!!.eraseColor(android.graphics.Color.WHITE)
+                                    sourcePage.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                                }
                             }
                         }
                     }
                 } catch (e: Exception) {
-                    runOnUiThread { pageLabel.text = "پیش‌نمایش ناموفق بود: ${e.message}" }
+                    runOnUiThread { if (dialog.isShowing) pageLabel.text = "پیش‌نمایش ناموفق: ${e.message}" }
                     return@execute
                 }
                 runOnUiThread {
-                    if (dialog.isShowing) {
-                        pageCount = count
-                        image.setImageBitmap(preview)
-                        imageTransform.reset()
-                        zoomScale = 1f
-                        image.imageMatrix = imageTransform
-                        pageLabel.text = "صفحه ${pageIndex + 1} از $pageCount  •  برای زوم دو انگشت را باز کن"
-                        previous.isEnabled = pageIndex > 0
-                        next.isEnabled = pageIndex < pageCount - 1
-                    } else preview?.recycle()
+                    if (dialog.isShowing) image.setImageBitmap(bitmap) else bitmap?.recycle()
                 }
             }
         }
-        previous.setOnClickListener { if (pageIndex > 0) { pageIndex--; renderPreview() } }
-        next.setOnClickListener { if (pageIndex < pageCount - 1) { pageIndex++; renderPreview() } }
-        print.setOnClickListener { dialog.dismiss(); printHp1020Usb() }
-        dialog.setOnShowListener { renderPreview() }
         dialog.show()
-        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.92f).toInt(), (resources.displayMetrics.heightPixels * 0.82f).toInt())
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.94f).toInt(), (resources.displayMetrics.heightPixels * 0.84f).toInt())
     }
 
     /**
@@ -595,11 +617,11 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun printHp1020Usb() {
+    private fun printHp1020Usb(firstPage: Int = 1, lastPage: Int = Int.MAX_VALUE) {
         val device = selectedDevice
         val uri = selectedPdf
         if (device == null || uri == null) {
-            status.text = "ابتدا HP LaserJet 1020 را وصل و فایل PDF را انتخاب کنید."
+            status.text = "ابتدا پرینتر را وصل و فایل PDF یا عکس را انتخاب کنید."
             return
         }
         if (device.vendorId != UsbPrinterManager.HP_VENDOR_ID ||
@@ -612,26 +634,27 @@ class MainActivity : Activity() {
             return
         }
         if (!firmwareTransferredThisSession) {
-            status.text = "ابتدا Firmware رسمی sihp1020.dl را پس از روشن‌کردن چاپگر ارسال کنید. انتقال Firmware هنوز به معنی تأیید پذیرش آن نیست."
+            status.text = "ابتدا Firmware رسمی sihp1020.dl را پس از روشن‌کردن چاپگر ارسال کنید."
             return
         }
-
-        status.text = "در حال رندر PDF با وضوح ۶۰۰dpi و ساخت ZjStream؛ لطفاً کابل را جدا نکنید."
+        status.text = "در حال آماده‌سازی صفحات انتخاب‌شده..."
         worker.execute {
             val result = try {
                 val rasterizer = PdfRasterizer(contentResolver, cacheDir)
-                val raster = if (selectedImage) rasterizer.rasterizeImage(uri, 600) else rasterizer.rasterize(uri, 600)
+                val raster = if (selectedImage) rasterizer.rasterizeImage(uri, 600)
+                    else rasterizer.rasterize(uri, 600, firstPage, lastPage)
                 val engine = Foo2zjsEngine()
                 val jobDir = File(cacheDir, "foo2zjs-jobs").apply { mkdirs() }
-                val report = StringBuilder("تعداد صفحات: ${raster.pages.size}\n")
+                val report = StringBuilder("تعداد صفحات چاپ‌شده: ${raster.pages.size}\n")
                 for ((index, page) in raster.pages.withIndex()) {
-                    val zjs = File(jobDir, "page-${index + 1}.zjs")
+                    val sourcePageNumber = if (selectedImage) 1 else firstPage + index
+                    val zjs = File(jobDir, "page-$sourcePageNumber.zjs")
                     engine.convertPbmToZj(page.file, zjs, page.width, page.height)
-                    runOnUiThread { status.text = "صفحه ${index + 1} از ${raster.pages.size}: در حال ارسال ZjStream..." }
+                    runOnUiThread { status.text = "صفحه $sourcePageNumber: در حال ارسال به پرینتر..." }
                     val sent = usb.sendZjStream(device, zjs) { bytes ->
-                        runOnUiThread { status.text = "صفحه ${index + 1}: ${bytes} بایت ارسال شد..." }
+                        runOnUiThread { status.text = "صفحه $sourcePageNumber: $bytes بایت ارسال شد..." }
                     }
-                    report.append("صفحه ${index + 1}: $sent\n")
+                    report.append("صفحه $sourcePageNumber: $sent\n")
                     if (!sent.startsWith("جریان ZjStream")) break
                 }
                 report.toString()
