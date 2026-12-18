@@ -27,6 +27,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executors
 
@@ -323,7 +324,10 @@ class MainActivity : Activity() {
             } catch (e: Exception) {
                 "خطا در انتقال Firmware: ${e.message ?: "نامشخص"}"
             }
-            runOnUiThread {\n                if (result.contains("به پایان رسید")) firmwareTransferredThisSession = true\n                status.text = result\n            }
+            runOnUiThread {
+                if (result.contains("به پایان رسید")) firmwareTransferredThisSession = true
+                status.text = result
+            }
         }
     }
 
