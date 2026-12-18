@@ -213,7 +213,11 @@ class MainActivity : Activity() {
     private fun chooseWord() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
-            type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            type = "application/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(
+                "application/msword",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            ))
         }
         startActivityForResult(intent, REQUEST_WORD)
     }
@@ -286,9 +290,10 @@ class MainActivity : Activity() {
                                 val scale = minOf(900f / page.width, 1200f / page.height)
                                 val w = maxOf(1, (page.width * scale).toInt())
                                 val h = maxOf(1, (page.height * scale).toInt())
-                                preview = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-                                preview!!.eraseColor(android.graphics.Color.WHITE)
-                                page.render(preview, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                                val rendered = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                                rendered.eraseColor(android.graphics.Color.WHITE)
+                                page.render(rendered, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                                preview = rendered
                             }
                         }
                     }
