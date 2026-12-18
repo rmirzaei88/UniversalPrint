@@ -286,15 +286,6 @@ class MainActivity : Activity() {
             status.text = "ابتدا یک فایل PDF یا عکس انتخاب کنید."
             return
         }
-        val image = android.widget.ImageView(this).apply {
-            adjustViewBounds = true
-            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-            setBackgroundColor(android.graphics.Color.rgb(238, 241, 245))
-        }
-        val pageLabel = TextView(this).apply {
-            textSize = 13f; gravity = Gravity.CENTER
-            setTextColor(android.graphics.Color.DKGRAY)
-        }
         val pageCount = if (selectedImage) 1 else try {
             contentResolver.openFileDescriptor(uri, "r")?.use { fd -> PdfRenderer(fd).use { it.pageCount } } ?: 0
         } catch (_: Exception) { 0 }
@@ -302,23 +293,86 @@ class MainActivity : Activity() {
             status.text = "خواندن فایل انتخاب‌شده ناموفق بود. لطفاً دوباره فایل را انتخاب کنید."
             return
         }
-        val fromInput = android.widget.EditText(this).apply {
-            hint = "از صفحه"; inputType = android.text.InputType.TYPE_CLASS_NUMBER
-            setText("1"); textSize = 14f; gravity = Gravity.CENTER
+
+        val image = android.widget.ImageView(this).apply {
+            adjustViewBounds = true
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            setBackgroundColor(android.graphics.Color.rgb(238, 241, 245))
         }
-        val toInput = android.widget.EditText(this).apply {
-            hint = "تا صفحه"; inputType = android.text.InputType.TYPE_CLASS_NUMBER
-            setText(pageCount.toString()); textSize = 14f; gravity = Gravity.CENTER
+        val pageLabel = TextView(this).apply {
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setTextColor(android.graphics.Color.DKGRAY)
         }
-        val rangeRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            addView(TextView(this@MainActivity).apply { text = "چاپ از صفحه"; textSize = 13f }, LinearLayout.LayoutParams(0, dp(44), 1f))
-            addView(fromInput, LinearLayout.LayoutParams(0, dp(44), 1f))
-            addView(TextView(this@MainActivity).apply { text = "تا"; textSize = 13f; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(28), dp(44)))
-            addView(toInput, LinearLayout.LayoutParams(0, dp(44), 1f))
+        val selectionLabel = TextView(this).apply {
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setTextColor(android.graphics.Color.rgb(35, 75, 105))
+        }
+        val selectedPages = linkedSetOf<Int>()
+        var currentPage = 1
+        var renderRequest = 0
+
+        val previous = Button(this).apply {
+            text = "صفحه قبل"
+            isAllCaps = false
+            setOnClickListener {
+                if (currentPage > 1) {
+                    currentPage--
+                    renderPage(currentPage)
+                }
+            }
+        }
+        val next = Button(this).apply {
+            text = "صفحه بعد"
+            isAllCaps = false
+            setOnClickListener {
+                if (currentPage < pageCount) {
+                    currentPage++
+                    renderPage(currentPage)
+                }
+            }
+        }
+        val pageNavigation = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            addView(previous, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(6) })
+            addView(next, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(6) })
+        }
+        val selectCurrent = android.widget.CheckBox(this).apply {
+            text = "انتخاب این صفحه برای چاپ"
+            textSize = 13f
+            buttonTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb(28, 91, 137))
+            setOnCheckedChangeListener { _, checked ->
+                if (checked) selectedPages.add(currentPage) else selectedPages.remove(currentPage)
+                selectionLabel.text = "صفحات انتخاب‌شده: ${selectedPages.sorted().joinToString(", ").ifEmpty { "هیچ‌کدام" }}"
+            }
+        }
+        val selectionActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            addView(Button(this@MainActivity).apply {
+                text = "انتخاب همه"
+                isAllCaps = false
+                setOnClickListener {
+                    selectedPages.clear()
+                    selectedPages.addAll(1..pageCount)
+                    selectCurrent.isChecked = true
+                    selectionLabel.text = "انتخاب شد: همه صفحات (1 تا $pageCount)"
+                }
+            }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(5) })
+            addView(Button(this@MainActivity).apply {
+                text = "لغو انتخاب"
+                isAllCaps = false
+                setOnClickListener {
+                    selectedPages.clear()
+                    selectCurrent.isChecked = false
+                    selectionLabel.text = "صفحات انتخاب‌شده: هیچ‌کدام"
+                }
+            }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(5) })
         }
         val print = Button(this).apply {
-            text = "چاپ نهایی"
+            text = "چاپ صفحات انتخاب‌شده"
             textSize = 15f
             isAllCaps = false
             setTypeface(null, android.graphics.Typeface.BOLD)
@@ -330,9 +384,12 @@ class MainActivity : Activity() {
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(10), dp(12), dp(8))
-            addView(pageLabel, LinearLayout.LayoutParams(-1, dp(32)))
+            addView(pageLabel, LinearLayout.LayoutParams(-1, dp(30)))
             addView(image, LinearLayout.LayoutParams(-1, 0, 1f))
-            addView(rangeRow, LinearLayout.LayoutParams(-1, dp(48)))
+            addView(pageNavigation, LinearLayout.LayoutParams(-1, dp(48)))
+            addView(selectCurrent, LinearLayout.LayoutParams(-1, dp(42)))
+            addView(selectionActions, LinearLayout.LayoutParams(-1, dp(46)))
+            addView(selectionLabel, LinearLayout.LayoutParams(-1, dp(30)))
             addView(print, LinearLayout.LayoutParams(-1, dp(50)))
         }
         val dialog = android.app.AlertDialog.Builder(this)
@@ -340,30 +397,42 @@ class MainActivity : Activity() {
             .setView(content)
             .setNegativeButton("بستن", null)
             .create()
-        pageLabel.text = if (selectedImage) "عکس انتخاب‌شده • یک صفحه A4" else "تعداد صفحات فایل: $pageCount"
-        print.setOnClickListener {
-            val first = fromInput.text.toString().toIntOrNull() ?: 1
-            val last = toInput.text.toString().toIntOrNull() ?: pageCount
-            if (first < 1 || last < first || last > pageCount) {
-                android.widget.Toast.makeText(this, "بازه صفحات معتبر نیست؛ از ۱ تا $pageCount وارد کنید.", android.widget.Toast.LENGTH_LONG).show()
-                return@setOnClickListener
+
+        fun updateNavigation() {
+            pageLabel.text = if (selectedImage) "پیش‌نمایش عکس • صفحه ۱ از ۱"
+                else "پیش‌نمایش صفحه $currentPage از $pageCount"
+            previous.isEnabled = currentPage > 1
+            next.isEnabled = currentPage < pageCount
+            selectCurrent.setOnCheckedChangeListener(null)
+            selectCurrent.isChecked = selectedPages.contains(currentPage)
+            selectCurrent.setOnCheckedChangeListener { _, checked ->
+                if (checked) selectedPages.add(currentPage) else selectedPages.remove(currentPage)
+                selectionLabel.text = "صفحات انتخاب‌شده: ${selectedPages.sorted().joinToString(", ").ifEmpty { "هیچ‌کدام" }}"
             }
-            dialog.dismiss()
-            printHp1020Usb(first, last)
+            selectionLabel.text = "صفحات انتخاب‌شده: ${selectedPages.sorted().joinToString(", ").ifEmpty { "هیچ‌کدام" }}"
         }
-        dialog.setOnShowListener {
+
+        fun renderPage(pageNumber: Int) {
+            currentPage = pageNumber.coerceIn(1, pageCount)
+            updateNavigation()
+            val request = ++renderRequest
+            pageLabel.text = "در حال آماده‌سازی پیش‌نمایش صفحه $currentPage ..."
             worker.execute {
                 var bitmap: Bitmap? = null
                 try {
                     if (selectedImage) {
-                        val opts = BitmapFactory.Options().apply { inSampleSize = 2; inPreferredConfig = Bitmap.Config.ARGB_8888 }
+                        val opts = BitmapFactory.Options().apply {
+                            inSampleSize = 2
+                            inPreferredConfig = Bitmap.Config.ARGB_8888
+                        }
                         bitmap = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
                             ?: throw IOException("خواندن عکس ناموفق بود")
                     } else {
-                        val fd = contentResolver.openFileDescriptor(uri, "r") ?: throw IOException("باز کردن PDF ناموفق بود")
+                        val fd = contentResolver.openFileDescriptor(uri, "r")
+                            ?: throw IOException("باز کردن PDF ناموفق بود")
                         fd.use { descriptor ->
                             PdfRenderer(descriptor).use { renderer ->
-                                renderer.openPage(0).use { sourcePage ->
+                                renderer.openPage(currentPage - 1).use { sourcePage ->
                                     val scale = minOf(900f / sourcePage.width, 1200f / sourcePage.height)
                                     val w = maxOf(1, (sourcePage.width * scale).toInt())
                                     val h = maxOf(1, (sourcePage.height * scale).toInt())
@@ -375,16 +444,36 @@ class MainActivity : Activity() {
                         }
                     }
                 } catch (e: Exception) {
-                    runOnUiThread { if (dialog.isShowing) pageLabel.text = "پیش‌نمایش ناموفق: ${e.message}" }
+                    runOnUiThread {
+                        if (dialog.isShowing && request == renderRequest) {
+                            pageLabel.text = "پیش‌نمایش ناموفق: ${e.message ?: "خطای نامشخص"}"
+                        }
+                    }
                     return@execute
                 }
                 runOnUiThread {
-                    if (dialog.isShowing) image.setImageBitmap(bitmap) else bitmap?.recycle()
+                    if (dialog.isShowing && request == renderRequest) {
+                        image.setImageBitmap(bitmap)
+                    } else bitmap?.recycle()
                 }
             }
         }
+
+        print.setOnClickListener {
+            val pages = if (selectedImage) listOf(1) else selectedPages.sorted()
+            if (pages.isEmpty()) {
+                android.widget.Toast.makeText(this, "ابتدا صفحه یا صفحات موردنظر را انتخاب کنید.", android.widget.Toast.LENGTH_LONG).show()
+                return@setOnClickListener
+            }
+            dialog.dismiss()
+            printHp1020UsbPages(pages)
+        }
+        dialog.setOnShowListener { renderPage(1) }
         dialog.show()
-        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.94f).toInt(), (resources.displayMetrics.heightPixels * 0.84f).toInt())
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.94f).toInt(),
+            (resources.displayMetrics.heightPixels * 0.88f).toInt()
+        )
     }
 
     /**
@@ -627,6 +716,22 @@ class MainActivity : Activity() {
     }
 
     private fun printHp1020Usb(firstPage: Int = 1, lastPage: Int = Int.MAX_VALUE) {
+        val uri = selectedPdf
+        if (uri == null) {
+            status.text = "ابتدا فایل PDF یا عکس را انتخاب کنید."
+            return
+        }
+        val pageCount = if (selectedImage) 1 else try {
+            contentResolver.openFileDescriptor(uri, "r")?.use { fd -> PdfRenderer(fd).use { it.pageCount } } ?: 0
+        } catch (_: Exception) { 0 }
+        if (pageCount < 1 || firstPage < 1 || lastPage < firstPage || firstPage > pageCount) {
+            status.text = "بازه صفحات معتبر نیست."
+            return
+        }
+        printHp1020UsbPages((firstPage..minOf(lastPage, pageCount)).toList())
+    }
+
+    private fun printHp1020UsbPages(pages: List<Int>) {
         val device = selectedDevice
         val uri = selectedPdf
         if (device == null || uri == null) {
@@ -646,17 +751,22 @@ class MainActivity : Activity() {
             status.text = "ابتدا Firmware رسمی sihp1020.dl را پس از روشن‌کردن چاپگر ارسال کنید."
             return
         }
+        if (pages.isEmpty()) {
+            status.text = "هیچ صفحه‌ای برای چاپ انتخاب نشده است."
+            return
+        }
         status.text = "در حال آماده‌سازی صفحات انتخاب‌شده..."
         worker.execute {
             val result = try {
                 val rasterizer = PdfRasterizer(contentResolver, cacheDir)
-                val raster = if (selectedImage) rasterizer.rasterizeImage(uri, 600)
-                    else rasterizer.rasterize(uri, 600, firstPage, lastPage)
                 val engine = Foo2zjsEngine()
                 val jobDir = File(cacheDir, "foo2zjs-jobs").apply { mkdirs() }
-                val report = StringBuilder("تعداد صفحات چاپ‌شده: ${raster.pages.size}\n")
-                for ((index, page) in raster.pages.withIndex()) {
-                    val sourcePageNumber = if (selectedImage) 1 else firstPage + index
+                val report = StringBuilder("تعداد صفحات درخواستی: ${pages.size}\n")
+                for (sourcePageNumber in pages) {
+                    val raster = if (selectedImage) rasterizer.rasterizeImage(uri, 600)
+                        else rasterizer.rasterize(uri, 600, sourcePageNumber, sourcePageNumber)
+                    val page = raster.pages.firstOrNull()
+                        ?: throw IOException("رندر صفحه $sourcePageNumber خروجی نداشت.")
                     val zjs = File(jobDir, "page-$sourcePageNumber.zjs")
                     engine.convertPbmToZj(page.file, zjs, page.width, page.height)
                     runOnUiThread { status.text = "صفحه $sourcePageNumber: در حال ارسال به پرینتر..." }
