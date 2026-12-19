@@ -673,6 +673,24 @@ end_doc(FILE *fp)
 
 static int AnyColor;
 
+/* Reset mutable process-global state before each Android conversion. */
+void foo2xqx_reset(void) {
+    Debug=0; ResX=600; ResY=600; Bpp=1; PaperCode=DMPAPER_LETTER;
+    PageWidth=(int)(1200*8.5); PageHeight=600*11;
+    UpperLeftX=0; UpperLeftY=0; LowerRightX=0; LowerRightY=0;
+    Copies=1; Duplex=DMDUPLEX_OFF; SourceCode=DMBIN_AUTO; MediaCode=DMMEDIA_PLAIN;
+    Username=NULL; Filename=NULL; Mode=0; Color2Mono=0; BlackClears=0; AllIsBlack=0;
+    OutputStartPlane=1; ExtraPad=16; ReducedResolution=0; LogicalOffsetX=0; LogicalOffsetY=0;
+    LogicalClip=LOGICAL_CLIP_X|LOGICAL_CLIP_Y; SaveToner=0; PageNum=0; RealWidth=0;
+    EconoMode=0; PrintDensity=3; IsCUPS=0; EvenPages=NULL; SeekIndex=0; DuplexPause=0;
+    memset(SeekRec,0,sizeof(SeekRec));
+    JbgOptions[0]=JBG_ILEAVE|JBG_SMID;
+    JbgOptions[1]=JBG_DELAY_AT|JBG_LRLTWO|JBG_TPDON|JBG_TPBON|JBG_DPON;
+    JbgOptions[2]=128; JbgOptions[3]=0; JbgOptions[4]=0;
+    AnyColor=0;
+}
+
+
 void
 cmyk_planes(unsigned char *plane[4], unsigned char *raw, int w, int h)
 {
