@@ -501,6 +501,19 @@ class MainActivity : Activity() {
                 }
             }
         }
+        val resetCrop = Button(this).apply {
+            text = "بازگشت به عکس اصلی"
+            textSize = 12f
+            isAllCaps = false
+            setTextColor(android.graphics.Color.rgb(75, 58, 28))
+            background = rounded(android.graphics.Color.rgb(255, 224, 164), 12, android.graphics.Color.rgb(225, 177, 91))
+            visibility = if (selectedImage && selectedImageCrop != null) android.view.View.VISIBLE else android.view.View.GONE
+            setOnClickListener {
+                selectedImageCrop = null
+                visibility = android.view.View.GONE
+                renderPage(currentPage)
+            }
+        }
         val cropPhoto = Button(this).apply {
             text = "✂  برش عکس / انتخاب محدوده چاپ"
             textSize = 13f
@@ -517,19 +530,6 @@ class MainActivity : Activity() {
                     resetCrop.visibility = android.view.View.VISIBLE
                     renderPage(currentPage)
                 }
-            }
-        }
-        val resetCrop = Button(this).apply {
-            text = "بازگشت به عکس اصلی"
-            textSize = 12f
-            isAllCaps = false
-            setTextColor(android.graphics.Color.rgb(75, 58, 28))
-            background = rounded(android.graphics.Color.rgb(255, 224, 164), 12, android.graphics.Color.rgb(225, 177, 91))
-            visibility = if (selectedImage && selectedImageCrop != null) android.view.View.VISIBLE else android.view.View.GONE
-            setOnClickListener {
-                selectedImageCrop = null
-                visibility = android.view.View.GONE
-                renderPage(currentPage)
             }
         }
         val cropActions = LinearLayout(this).apply {
