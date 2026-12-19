@@ -1,7 +1,7 @@
 package com.universalprint.app
 
 /** Manufacturer-neutral print routing primitives. Vendor identity is separate from print language. */
-enum class PrintDataFormat { PDF, IMAGE, RASTER, ZJSTREAM, PCL, POSTSCRIPT, PWG_RASTER, APPLE_RASTER }
+enum class PrintDataFormat { PDF, IMAGE, RASTER, XQX, ZJSTREAM, PCL, POSTSCRIPT, PWG_RASTER, APPLE_RASTER }
 
 data class PrinterIdentity(
     val vendorId: Int, val productId: Int,
@@ -46,8 +46,8 @@ object PrintEngineRegistry {
             setOf(PrintDataFormat.PDF, PrintDataFormat.IMAGE), PrintDataFormat.ZJSTREAM,
             setOf(PrintDataFormat.ZJSTREAM), true),
         PrintEngineDescriptor(PrinterProfileCatalog.Engine.FOO2XQX,
-            setOf(PrintDataFormat.PDF, PrintDataFormat.IMAGE), PrintDataFormat.RASTER,
-            setOf(PrintDataFormat.RASTER), true),
+            setOf(PrintDataFormat.PDF, PrintDataFormat.IMAGE), PrintDataFormat.XQX,
+            setOf(PrintDataFormat.XQX), true),
         PrintEngineDescriptor(PrinterProfileCatalog.Engine.PCL,
             setOf(PrintDataFormat.PDF, PrintDataFormat.IMAGE), PrintDataFormat.PCL,
             setOf(PrintDataFormat.PCL), true),
