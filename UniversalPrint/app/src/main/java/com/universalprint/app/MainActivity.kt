@@ -867,7 +867,8 @@ class MainActivity : Activity() {
             status.text = "ابتدا پرینتر را وصل و فایل PDF یا عکس را انتخاب کنید."
             return
         }
-        val profile = PrinterProfileCatalog.find(device)
+        val catalogProfile = PrinterProfileCatalog.find(device)
+        val profile = catalogProfile?.takeIf { PrintEngineRegistry.canPrint(it) }
             ?: selectedDeviceId?.takeIf { selectedDevice?.deviceId == device.deviceId }
                 ?.let { PrinterProfileCatalog.fromDeviceId(device, it) }
         if (profile == null || !PrintEngineRegistry.canPrint(profile)) {
