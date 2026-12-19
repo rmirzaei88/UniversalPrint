@@ -34,6 +34,15 @@ class PrintRouteResolverTest {
     }
 
     @Test
+    fun foo2xqxProducesDistinctXqxFormatAndResolvesOnlyForXqxPrinters() {
+        val descriptor = PrintEngineRegistry.find(PrinterProfileCatalog.Engine.FOO2XQX)
+        assertEquals(PrintDataFormat.XQX, descriptor?.emittedFormat)
+        val route = PrintRouteResolver.resolve(request("HP", setOf(PrintDataFormat.XQX)))
+        assertEquals(PrinterProfileCatalog.Engine.FOO2XQX, route?.engine)
+        assertEquals(PrintDataFormat.XQX, route?.outputFormat)
+    }
+
+    @Test
     fun doesNotGuessWhenNoCompatibleLanguageIsAdvertised() {
         assertNull(PrintRouteResolver.resolve(request("Unknown", emptySet())))
     }
