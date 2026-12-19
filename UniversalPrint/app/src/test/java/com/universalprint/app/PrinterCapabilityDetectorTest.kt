@@ -11,7 +11,6 @@ class PrinterCapabilityDetectorTest {
         val formats = PrinterCapabilityDetector.formatsFromCommandSets(listOf("PCL5E", "POSTSCRIPT"))
         assertTrue(formats.contains(PrintDataFormat.PCL5E))
         assertTrue(formats.contains(PrintDataFormat.POSTSCRIPT))
-        assertFalse(formats.contains(PrintDataFormat.PCL5E).not())
     }
 
     @Test
