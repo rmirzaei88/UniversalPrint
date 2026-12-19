@@ -50,7 +50,8 @@ class CropSelectionView(context: Context, private val bitmap: Bitmap) : View(con
                 if (!imageBounds.contains(event.x, event.y)) return false
                 dragStartX = event.x.coerceIn(imageBounds.left, imageBounds.right)
                 dragStartY = event.y.coerceIn(imageBounds.top, imageBounds.bottom)
-                val start = viewToNormalized(dragStartX, dragStartY)\n                crop.set(start.x, start.y, start.x, start.y)
+                val start = viewToNormalized(dragStartX, dragStartY)
+                crop.set(start.x, start.y, start.x, start.y)
                 parent?.requestDisallowInterceptTouchEvent(true)
                 invalidate()
                 return true
