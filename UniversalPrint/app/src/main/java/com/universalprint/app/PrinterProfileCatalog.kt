@@ -59,6 +59,23 @@ object PrinterProfileCatalog {
             ?: downloadedProfiles.firstOrNull { it.vendorId == vid && it.productId == pid }
     }
 
+    /**
+     * Builds a temporary profile only when the device explicitly reports PCL5/PCL5e.
+     * This does not persist a VID/PID mapping in the remote catalog.
+     */
+    fun fromDeviceId(device: UsbDevice, deviceId: UsbPrinterDeviceIdReader.DeviceId): Profile? {
+        if (!PrinterCapabilityDetector.supportsPcl5e(deviceId.commandSets)) return null
+        val model = listOfNotNull(deviceId.manufacturer, deviceId.model)
+            .joinToString(" ").trim().ifBlank { device.productName ?: "IEEE-1284 PCL5e printer" }
+        return Profile(
+            vendorId = device.vendorId,
+            productId = device.productId,
+            model = model,
+            engine = Engine.PCL5E,
+            source = "ieee1284"
+        )
+    }
+
     fun hasPrinterClass(device: UsbDevice): Boolean =
         (0 until device.interfaceCount).any {
             device.getInterface(it).interfaceClass == UsbConstants.USB_CLASS_PRINTER
