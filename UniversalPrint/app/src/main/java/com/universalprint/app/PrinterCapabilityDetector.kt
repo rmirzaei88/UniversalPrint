@@ -15,6 +15,8 @@ object PrinterCapabilityDetector {
             if (commands.any { it == "PWG" || it == "PWGRASTER" || it == "PWG_RASTER" })
                 add(PrintDataFormat.PWG_RASTER)
             if (commands.any { it == "URF" || it == "APPLE_RASTER" }) add(PrintDataFormat.APPLE_RASTER)
+            // QPDL is recognized for diagnostics only until a dedicated Samsung-capable encoder is shipped.
+            if (commands.any { it == "QPDL" }) add(PrintDataFormat.QPDL)
         }
     }
 
