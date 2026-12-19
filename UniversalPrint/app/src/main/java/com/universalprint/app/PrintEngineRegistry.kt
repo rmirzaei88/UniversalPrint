@@ -1,7 +1,7 @@
 package com.universalprint.app
 
 /** Manufacturer-neutral print routing primitives. Vendor identity is separate from print language. */
-enum class PrintDataFormat { PDF, IMAGE, RASTER, XQX, ZJSTREAM, PCL, POSTSCRIPT, PWG_RASTER, APPLE_RASTER }
+enum class PrintDataFormat { PDF, IMAGE, RASTER, XQX, ZJSTREAM, PCL5E, POSTSCRIPT, PWG_RASTER, APPLE_RASTER }
 
 data class PrinterIdentity(
     val vendorId: Int, val productId: Int,
@@ -38,9 +38,8 @@ data class PrintEngineDescriptor(
 )
 
 object PrintEngineRegistry {
-    // Only engines with an implemented Android/JNI converter are routable.
-    // PCL and PostScript remain known data formats, but are deliberately excluded
-    // until real raster-to-language converters are shipped and tested.
+    // Only engines with an implemented converter are routable. PCL5e is enabled
+    // only for catalog profiles explicitly declaring PCL5E; generic PCL/PCLXL is not enough.
     private val descriptors = listOf(
         PrintEngineDescriptor(PrinterProfileCatalog.Engine.FOO2ZJS_HP1020,
             setOf(PrintDataFormat.PDF, PrintDataFormat.IMAGE), PrintDataFormat.ZJSTREAM,
@@ -50,7 +49,10 @@ object PrintEngineRegistry {
             setOf(PrintDataFormat.ZJSTREAM), true),
         PrintEngineDescriptor(PrinterProfileCatalog.Engine.FOO2XQX,
             setOf(PrintDataFormat.PDF, PrintDataFormat.IMAGE), PrintDataFormat.XQX,
-            setOf(PrintDataFormat.XQX), true)
+            setOf(PrintDataFormat.XQX), true),
+        PrintEngineDescriptor(PrinterProfileCatalog.Engine.PCL5E,
+            setOf(PrintDataFormat.PDF, PrintDataFormat.IMAGE), PrintDataFormat.PCL5E,
+            setOf(PrintDataFormat.PCL5E), true)
     )
 
     fun find(id: PrinterProfileCatalog.Engine): PrintEngineDescriptor? =
