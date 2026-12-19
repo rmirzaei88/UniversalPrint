@@ -10,7 +10,7 @@ object PrinterCapabilityDetector {
         val commands = commandSets.map { it.trim().uppercase() }.filter { it.isNotEmpty() }.toSet()
         return buildSet {
             if (commands.any { it == "PCL5" || it == "PCL5E" }) add(PrintDataFormat.PCL5E)
-            if (commands.any { it == "POSTSCRIPT" || it == "POSTSCRIPT3" || it == "PS3" })
+            if (commands.any { it == "POSTSCRIPT" || it == "POSTSCRIPT3" || it == "POSTSCRIPT_LEVEL_2" || it == "POSTSCRIPT_LEVEL_3" || it == "PS2" || it == "PS3" })
                 add(PrintDataFormat.POSTSCRIPT)
             if (commands.any { it == "PWG" || it == "PWGRASTER" || it == "PWG_RASTER" })
                 add(PrintDataFormat.PWG_RASTER)
