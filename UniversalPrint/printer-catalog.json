@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "catalogVersion": 1,
+  "generatedAt": "2026-12-19T12:30:00Z",
+  "printers": [
+    {
+      "id": "hp-laserjet-1020",
+      "manufacturer": "HP",
+      "model": "LaserJet 1020",
+      "match": [{ "vendorId": 1008, "productId": 11031 }],
+      "status": "supported",
+      "printLanguage": "ZjStream",
+      "requirements": {
+        "engineId": "foo2zjs-hp1020",
+        "firmwareArtifactId": null,
+        "profileArtifactId": null
+      }
+    },
+    {
+      "id": "hp-laserjet-p1006",
+      "manufacturer": "HP",
+      "model": "LaserJet P1006",
+      "match": [{ "vendorId": 1008, "productId": 15895 }],
+      "status": "identified_only",
+      "printLanguage": "XQX",
+      "requirements": {
+        "engineId": "foo2xqx",
+        "firmwareArtifactId": null,
+        "profileArtifactId": null
+      }
+    }
+  ],
+  "artifacts": []
+}

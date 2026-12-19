@@ -111,7 +111,7 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(-1, dp(50)))
         header.addView(TextView(this).apply { text = "UNIVERSAL PRINT"; textSize = 13f; letterSpacing = 0.18f; gravity = Gravity.CENTER; setTextColor(android.graphics.Color.rgb(175, 218, 241)) })
         header.addView(TextView(this).apply { text = "چاپ مستقیم از گوشی"; textSize = 22f; gravity = Gravity.CENTER; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(android.graphics.Color.WHITE); setPadding(0, dp(7), 0, dp(4)) })
-        header.addView(TextView(this).apply { text = "نسخه 0.15.2  •  چاپ PDF و عکس"; textSize = 12f; gravity = Gravity.CENTER; setTextColor(android.graphics.Color.rgb(221, 235, 246)) })
+        header.addView(TextView(this).apply { text = "نسخه 0.15.3  •  چاپ PDF و عکس"; textSize = 12f; gravity = Gravity.CENTER; setTextColor(android.graphics.Color.rgb(221, 235, 246)) })
         page.addView(header, LinearLayout.LayoutParams(-1, -2))
         val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(14)); background = rounded(android.graphics.Color.WHITE, 20, android.graphics.Color.rgb(226, 233, 241)) }
         card.addView(TextView(this).apply { text = "وضعیت دستگاه"; textSize = 15f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(android.graphics.Color.rgb(37, 54, 75)) })
@@ -215,11 +215,17 @@ class MainActivity : Activity() {
         selectedDevice = device
         val hp = device.vendorId == UsbPrinterManager.HP_VENDOR_ID &&
             device.productId == UsbPrinterManager.HP_LASERJET_1020_PRODUCT_ID
+        val hpP1006 = device.vendorId == UsbPrinterManager.HP_VENDOR_ID &&
+            device.productId == UsbPrinterManager.HP_LASERJET_P1006_PRODUCT_ID
         val endpoints = usb.inspect(device)
         status.text = buildString {
             append("دستگاه شناسایی شد: ${device.productName ?: "USB Printer"}\n")
             append("USB ID: %04X:%04X\n".format(device.vendorId, device.productId))
-            append(if (hp) "مدل هدف: HP LaserJet 1020\n" else "مدل درایور هنوز مشخص نیست\n")
+            append(when {
+                hp -> "مدل شناسایی‌شده: HP LaserJet 1020 (درایور فعلی)\n"
+                hpP1006 -> "مدل شناسایی‌شده: HP LaserJet P1006\nوضعیت: شناسایی USB موفق؛ موتور چاپ foo2xqx هنوز ادغام نشده و چاپ مستقیم فعلاً پشتیبانی نمی‌شود.\n"
+                else -> "مدل درایور هنوز مشخص نیست\n"
+            })
             append("تعداد رابط‌ها: ${device.interfaceCount}\nنقاط اتصال (Endpoint): ${endpoints.size}\n")
             append(endpoints.joinToString("\n") { "IF ${it.interfaceId} / ${it.direction} / ${it.type} / آدرس ${it.endpointAddress}" })
         }
