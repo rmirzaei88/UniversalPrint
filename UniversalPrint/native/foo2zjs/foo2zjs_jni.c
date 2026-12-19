@@ -21,16 +21,18 @@ void foo2zjs_exit(int code) {
 JNIEXPORT jint JNICALL
 Java_com_universalprint_app_Foo2zjsEngine_nativeConvert(
         JNIEnv *env, jobject thiz, jstring input_path, jstring output_path,
-        jint width, jint height) {
+        jint width, jint height, jstring model_option) {
     (void) thiz;
-    if (input_path == NULL || output_path == NULL || width <= 0 || height <= 0)
+    if (input_path == NULL || output_path == NULL || model_option == NULL || width <= 0 || height <= 0)
         return -10;
 
     const char *input = (*env)->GetStringUTFChars(env, input_path, NULL);
     const char *output = (*env)->GetStringUTFChars(env, output_path, NULL);
-    if (input == NULL || output == NULL) {
+    const char *model = (*env)->GetStringUTFChars(env, model_option, NULL);
+    if (input == NULL || output == NULL || model == NULL) {
         if (input) (*env)->ReleaseStringUTFChars(env, input_path, input);
         if (output) (*env)->ReleaseStringUTFChars(env, output_path, output);
+        if (model) (*env)->ReleaseStringUTFChars(env, model_option, model);
         return -11;
     }
 
@@ -55,7 +57,10 @@ Java_com_universalprint_app_Foo2zjsEngine_nativeConvert(
                 foo2zjs_reset();
                 char size_arg[64];
                 snprintf(size_arg, sizeof(size_arg), "%dx%d", (int)width, (int)height);
-                char *argv[] = {"foo2zjs", "-P", "-z1", "-L0", "-r600x600", "-g", size_arg, NULL};
+                if (strcmp(model, "-z1") != 0 && strcmp(model, "-z2") != 0 && strcmp(model, "-z3") != 0) {
+                    result = -14;
+                } else {
+                char *argv[] = {"foo2zjs", "-P", (char *)model, "-L0", "-r600x600", "-g", size_arg, NULL};
                 engine_exit_code = 0;
                 if (setjmp(exit_env) == 0) {
                     (void) foo2zjs_main(7, argv);
@@ -66,6 +71,7 @@ Java_com_universalprint_app_Foo2zjsEngine_nativeConvert(
                 fflush(stdout);
                 fflush(stderr);
                 if (result == 0 && lseek(out_fd, 0, SEEK_END) <= 0) result = -13;
+                }
             }
         }
     }
@@ -87,5 +93,6 @@ Java_com_universalprint_app_Foo2zjsEngine_nativeConvert(
 
     (*env)->ReleaseStringUTFChars(env, input_path, input);
     (*env)->ReleaseStringUTFChars(env, output_path, output);
+    (*env)->ReleaseStringUTFChars(env, model_option, model);
     return result;
 }
