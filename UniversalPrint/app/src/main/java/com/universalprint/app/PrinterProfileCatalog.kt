@@ -105,10 +105,13 @@ object PrinterProfileCatalog {
                     "FOO2XQX" -> Engine.FOO2XQX
                     "PCL5E" -> Engine.PCL5E
                     "POSTSCRIPT" -> Engine.POSTSCRIPT
-                    else -> Engine.UNSUPPORTED
+                    "UNSUPPORTED" -> Engine.UNSUPPORTED
+                    else -> continue
                 }
+                // UNSUPPORTED is a deliberate recognition-only profile. It
+                // identifies the exact printer but cannot enable printing.
                 if (vid !in 0..0xFFFF || pid !in 0..0xFFFF || model.isBlank() ||
-                    engine == Engine.UNSUPPORTED || engine == Engine.FOO2ZJS_HP1020) continue
+                    engine == Engine.FOO2ZJS_HP1020) continue
 
                 val option = item.optString("engineOption").take(32)
                 val firmwareJson = item.optJSONObject("firmware")
@@ -183,7 +186,7 @@ object PrinterProfileCatalog {
         Engine.FOO2XQX -> "موتور foo2xqx"
         Engine.PCL5E -> "موتور PCL5e"
         Engine.POSTSCRIPT -> "موتور PostScript"
-        Engine.UNSUPPORTED -> "بدون موتور چاپ تأییدشده"
+        Engine.UNSUPPORTED -> "شناسایی شد؛ موتور چاپ هنوز پشتیبانی نمی‌شود"
     }
 
     private const val CATALOG_URL =
