@@ -502,15 +502,42 @@ class MainActivity : Activity() {
             }
         }
         val cropPhoto = Button(this).apply {
-            text = "برش عکس / انتخاب محدوده چاپ"
+            text = "✂  برش عکس / انتخاب محدوده چاپ"
+            textSize = 13f
             isAllCaps = false
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(android.graphics.Color.WHITE)
+            background = rounded(android.graphics.Color.rgb(28, 105, 158), 12, android.graphics.Color.rgb(18, 78, 124))
+            elevation = dp(3).toFloat()
+            setPadding(dp(10), dp(4), dp(10), dp(4))
             visibility = if (selectedImage) android.view.View.VISIBLE else android.view.View.GONE
             setOnClickListener {
                 showImageCropEditor(uri) { crop ->
                     selectedImageCrop = crop
+                    resetCrop.visibility = android.view.View.VISIBLE
                     renderPage(currentPage)
                 }
             }
+        }
+        val resetCrop = Button(this).apply {
+            text = "بازگشت به عکس اصلی"
+            textSize = 12f
+            isAllCaps = false
+            setTextColor(android.graphics.Color.rgb(75, 58, 28))
+            background = rounded(android.graphics.Color.rgb(255, 224, 164), 12, android.graphics.Color.rgb(225, 177, 91))
+            visibility = if (selectedImage && selectedImageCrop != null) android.view.View.VISIBLE else android.view.View.GONE
+            setOnClickListener {
+                selectedImageCrop = null
+                visibility = android.view.View.GONE
+                renderPage(currentPage)
+            }
+        }
+        val cropActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            visibility = if (selectedImage) android.view.View.VISIBLE else android.view.View.GONE
+            addView(cropPhoto, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(5) })
+            addView(resetCrop, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginStart = dp(5) })
         }
         val pageNavigation = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -566,7 +593,7 @@ class MainActivity : Activity() {
             addView(pageLabel, LinearLayout.LayoutParams(-1, dp(30)))
             addView(orientationChoice, LinearLayout.LayoutParams(-1, dp(44)))
             addView(image, LinearLayout.LayoutParams(-1, 0, 1f))
-            addView(cropPhoto, LinearLayout.LayoutParams(-1, dp(44)))
+            addView(cropActions, LinearLayout.LayoutParams(-1, dp(48)))
             addView(pageNavigation, LinearLayout.LayoutParams(-1, dp(48)))
             addView(selectCurrent, LinearLayout.LayoutParams(-1, dp(42)))
             addView(selectionActions, LinearLayout.LayoutParams(-1, dp(46)))
@@ -1033,6 +1060,7 @@ class MainActivity : Activity() {
             status.text = "هیچ صفحه‌ای برای چاپ انتخاب نشده است."
             return
         }
+        val portraitFeedLandscape = profile.engine == PrinterProfileCatalog.Engine.FOO2ZJS_HP1020
         status.text = "در حال آماده‌سازی صفحات انتخاب‌شده..."
         worker.execute {
             val result = try {
@@ -1044,8 +1072,11 @@ class MainActivity : Activity() {
                 val jobDir = File(cacheDir, "usb-print-jobs").apply { mkdirs() }
                 val report = StringBuilder("تعداد صفحات درخواستی: ${pages.size}\n")
                 for (sourcePageNumber in pages) {
-                    val raster = if (selectedImage) rasterizer.rasterizeImage(uri, 600, forceLandscape, selectedImageCrop)
-                        else rasterizer.rasterize(uri, 600, sourcePageNumber, sourcePageNumber, forceLandscape)
+                    val raster = if (selectedImage) rasterizer.rasterizeImage(
+                        uri, 600, forceLandscape, selectedImageCrop, portraitFeedLandscape
+                    ) else rasterizer.rasterize(
+                        uri, 600, sourcePageNumber, sourcePageNumber, forceLandscape, portraitFeedLandscape
+                    )
                     val page = raster.pages.firstOrNull()
                         ?: throw IOException("رندر صفحه $sourcePageNumber خروجی نداشت.")
                     val extension = when (profile.engine) {
