@@ -34,7 +34,9 @@ data class PrintEngineDescriptor(
     val acceptedInputs: Set<PrintDataFormat>,
     val emittedFormat: PrintDataFormat,
     val requiredPrinterFormats: Set<PrintDataFormat>,
-    val requiresUsbBulkOut: Boolean
+    val requiresUsbBulkOut: Boolean,
+    /** Some print engines require landscape content to be rotated for their physical feed path. */
+    val requiresRotatedLandscapeFeed: Boolean = false
 )
 
 object PrintEngineRegistry {
@@ -43,7 +45,7 @@ object PrintEngineRegistry {
     private val descriptors = listOf(
         PrintEngineDescriptor(PrinterProfileCatalog.Engine.FOO2ZJS_HP1020,
             setOf(PrintDataFormat.PDF, PrintDataFormat.IMAGE), PrintDataFormat.ZJSTREAM,
-            setOf(PrintDataFormat.ZJSTREAM), true),
+            setOf(PrintDataFormat.ZJSTREAM), true, requiresRotatedLandscapeFeed = true),
         PrintEngineDescriptor(PrinterProfileCatalog.Engine.FOO2ZJS,
             setOf(PrintDataFormat.PDF, PrintDataFormat.IMAGE), PrintDataFormat.ZJSTREAM,
             setOf(PrintDataFormat.ZJSTREAM), true),
