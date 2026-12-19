@@ -72,4 +72,22 @@ class PrintRouteResolverTest {
         assertNull(PrintEngineRegistry.find(PrinterProfileCatalog.Engine.UNSUPPORTED))
     }
 
+
+    @Test
+    fun explicitPostScriptCapabilitySelectsPostScriptEngine() {
+        val route = PrintRouteResolver.resolve(
+            PrintRouteRequest(
+                identity = PrinterIdentity(0x1234, 0x5678, "Test", "PostScript printer"),
+                capabilities = PrinterCapabilities(
+                    acceptedFormats = setOf(PrintDataFormat.POSTSCRIPT),
+                    usbBulkOut = true,
+                    evidence = "IEEE-1284 CMD:POSTSCRIPT"
+                ),
+                inputFormat = PrintDataFormat.PDF
+            )
+        )
+        assertEquals(PrinterProfileCatalog.Engine.POSTSCRIPT, route?.engine)
+        assertEquals(PrintDataFormat.POSTSCRIPT, route?.outputFormat)
+    }
+
 }
