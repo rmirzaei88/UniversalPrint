@@ -220,11 +220,11 @@ class MainActivity : Activity() {
         val printerClass = PrinterProfileCatalog.hasPrinterClass(device)
         val endpoints = usb.inspect(device)
         status.text = buildString {
-            append("دستگاه شناسایی شد: \${device.productName ?: "USB Printer"}\n")
+            append("دستگاه شناسایی شد: ${device.productName ?: "USB Printer"}\n")
             append("USB ID: %04X:%04X\n".format(device.vendorId, device.productId))
             if (profile != null) {
-                append("مدل: \${profile.model}\n")
-                append("پروفایل: \${PrinterProfileCatalog.engineLabel(profile.engine)}\n")
+                append("مدل: ${profile.model}\n")
+                append("پروفایل: ${PrinterProfileCatalog.engineLabel(profile.engine)}\n")
                 append(if (profile.engine == PrinterProfileCatalog.Engine.FOO2ZJS_HP1020)
                     "درایور مستقیم USB آماده است.\n"
                     else "پروفایل شناسایی شد؛ اتصال موتور چاپ این مدل هنوز باید تکمیل و آزمایش شود.\n")
@@ -232,8 +232,8 @@ class MainActivity : Activity() {
                 append(if (printerClass) "چاپگر USB شناسایی شد؛ درایور مدل هنوز در کاتالوگ تأیید نشده است.\n"
                     else "مدل چاپگر در کاتالوگ شناسایی نشد.\n")
             }
-            append("تعداد رابط‌ها: \${device.interfaceCount}\nنقاط اتصال (Endpoint): \${endpoints.size}\n")
-            append(endpoints.joinToString("\n") { "IF \${it.interfaceId} / \${it.direction} / \${it.type} / آدرس \${it.endpointAddress}" })
+            append("تعداد رابط‌ها: ${device.interfaceCount}\nنقاط اتصال (Endpoint): ${endpoints.size}\n")
+            append(endpoints.joinToString("\n") { "IF ${it.interfaceId} / ${it.direction} / ${it.type} / آدرس ${it.endpointAddress}" })
         }
         if (hp && usb.hasPermission(device)) maybeAutoUploadFirmware(device)
         if (profile == null && printerClass &&
