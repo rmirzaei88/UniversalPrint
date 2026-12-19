@@ -20,8 +20,8 @@ android {
         applicationId = "com.universalprint.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 26
-        versionName = "0.15.5"
+        versionCode = 27
+        versionName = "0.15.6"
         ndk { abiFilters += listOf("arm64-v8a") }
     }
     externalNativeBuild {
