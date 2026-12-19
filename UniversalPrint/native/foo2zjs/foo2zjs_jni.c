@@ -55,10 +55,10 @@ Java_com_universalprint_app_Foo2zjsEngine_nativeConvert(
                 foo2zjs_reset();
                 char size_arg[64];
                 snprintf(size_arg, sizeof(size_arg), "%dx%d", (int)width, (int)height);
-                char *argv[] = {"foo2zjs", "-P", "-z1", "-L0", "-r600x600", "-g", size_arg, NULL};
+                char *argv[] = {"foo2zjs", "-P", "-z1", "-L0", "-r600x600", "-T2", "-g", size_arg, NULL};
                 engine_exit_code = 0;
                 if (setjmp(exit_env) == 0) {
-                    (void) foo2zjs_main(7, argv);
+                    (void) foo2zjs_main(8, argv);
                     result = 0;
                 } else {
                     result = engine_exit_code;

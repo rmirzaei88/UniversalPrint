@@ -43,6 +43,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private var selectedPdf: Uri? = null
     private var selectedImage = false
+    private var selectedImageCrop: android.graphics.RectF? = null
     private var selectedFirmware: Uri? = null
     private var rasterSummary: String? = null
     private val worker = Executors.newSingleThreadExecutor()
@@ -113,7 +114,7 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(-1, dp(50)))
         header.addView(TextView(this).apply { text = "UNIVERSAL PRINT"; textSize = 13f; letterSpacing = 0.18f; gravity = Gravity.CENTER; setTextColor(android.graphics.Color.rgb(175, 218, 241)) })
         header.addView(TextView(this).apply { text = "چاپ مستقیم از گوشی"; textSize = 22f; gravity = Gravity.CENTER; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(android.graphics.Color.WHITE); setPadding(0, dp(7), 0, dp(4)) })
-        header.addView(TextView(this).apply { text = "نسخه 0.15.2  •  چاپ PDF و عکس"; textSize = 12f; gravity = Gravity.CENTER; setTextColor(android.graphics.Color.rgb(221, 235, 246)) })
+        header.addView(TextView(this).apply { text = "نسخه 0.15.5  •  چاپ PDF و عکس"; textSize = 12f; gravity = Gravity.CENTER; setTextColor(android.graphics.Color.rgb(221, 235, 246)) })
         page.addView(header, LinearLayout.LayoutParams(-1, -2))
         val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(14)); background = rounded(android.graphics.Color.WHITE, 20, android.graphics.Color.rgb(226, 233, 241)) }
         card.addView(TextView(this).apply { text = "وضعیت دستگاه"; textSize = 15f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(android.graphics.Color.rgb(37, 54, 75)) })
@@ -340,6 +341,26 @@ class MainActivity : Activity() {
             setTextColor(android.graphics.Color.rgb(35, 75, 105))
         }
         val selectedPages = linkedSetOf<Int>()
+        // 0.15.4: keep Portrait as the default for the HP 1020 legacy path.
+        var selectedLandscape = false
+        val orientationChoice = android.widget.RadioGroup(this).apply {
+            orientation = android.widget.RadioGroup.HORIZONTAL
+            gravity = Gravity.CENTER
+            addView(android.widget.RadioButton(this@MainActivity).apply {
+                id = 1
+                text = "افقی  Landscape"
+                textSize = 13f
+                buttonTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb(28, 91, 137))
+            })
+            addView(android.widget.RadioButton(this@MainActivity).apply {
+                id = 2
+                text = "عمودی  Portrait"
+                textSize = 13f
+                buttonTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb(28, 91, 137))
+            })
+            check(2)
+            setOnCheckedChangeListener { _, checkedId -> selectedLandscape = checkedId == 1 }
+        }
         var currentPage = 1
         var renderRequest = 0
         lateinit var renderPage: (Int) -> Unit
@@ -363,6 +384,12 @@ class MainActivity : Activity() {
                     renderPage(currentPage)
                 }
             }
+        }
+        val cropButton = Button(this).apply {
+            text = "برش عکس / حذف حاشیه"
+            isAllCaps = false
+            visibility = if (selectedImage) android.view.View.VISIBLE else android.view.View.GONE
+            setOnClickListener { openImageCropEditor(uri) }
         }
         val pageNavigation = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -416,6 +443,8 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(10), dp(12), dp(8))
             addView(pageLabel, LinearLayout.LayoutParams(-1, dp(30)))
+            addView(orientationChoice, LinearLayout.LayoutParams(-1, dp(44)))
+            addView(cropButton, LinearLayout.LayoutParams(-1, dp(44)))
             addView(image, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(pageNavigation, LinearLayout.LayoutParams(-1, dp(48)))
             addView(selectCurrent, LinearLayout.LayoutParams(-1, dp(42)))
@@ -498,7 +527,7 @@ class MainActivity : Activity() {
                 return@setOnClickListener
             }
             dialog.dismiss()
-            printHp1020UsbPages(pages)
+            printHp1020UsbPages(pages, selectedLandscape)
         }
         dialog.setOnShowListener { renderPage(1) }
         dialog.show()
@@ -513,6 +542,50 @@ class MainActivity : Activity() {
      * Android Print Service (for example Mopria or a vendor Wi-Fi print service).
      * This is a real PDF print path, separate from the unfinished HP 1020 USB driver.
      */
+    private fun openImageCropEditor(uri: Uri) {
+        if (!selectedImage) return
+        status.text = "در حال آماده‌سازی ابزار برش عکس..."
+        worker.execute {
+            val bitmap = try {
+                contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+                    ?: throw IOException("خواندن عکس ناموفق بود.")
+            } catch (e: Exception) {
+                runOnUiThread { status.text = "بازکردن عکس برای برش ناموفق بود: ${e.message}" }
+                return@execute
+            }
+            runOnUiThread {
+                val cropView = CropSelectionView(this, bitmap)
+                val instructions = TextView(this).apply {
+                    text = "با انگشت محدوده موردنظر را روی عکس بکش. فقط کادر انتخاب‌شده چاپ می‌شود."
+                    textSize = 13f
+                    gravity = Gravity.CENTER
+                    setPadding(dp(8), dp(8), dp(8), dp(8))
+                }
+                val container = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(instructions, LinearLayout.LayoutParams(-1, dp(58)))
+                    addView(cropView, LinearLayout.LayoutParams(-1, dp(360)))
+                }
+                android.app.AlertDialog.Builder(this)
+                    .setTitle("برش عکس")
+                    .setView(container)
+                    .setPositiveButton("تأیید برش") { _, _ ->
+                        selectedImageCrop = cropView.getNormalizedCrop()
+                        status.text = "محدوده برش ذخیره شد؛ هنگام چاپ فقط همین قسمت عکس استفاده می‌شود."
+                        bitmap.recycle()
+                    }
+                    .setNeutralButton("بازگشت به عکس کامل") { _, _ ->
+                        selectedImageCrop = null
+                        status.text = "برش حذف شد؛ عکس کامل چاپ می‌شود."
+                        bitmap.recycle()
+                    }
+                    .setNegativeButton("انصراف") { _, _ -> bitmap.recycle() }
+                    .setOnCancelListener { bitmap.recycle() }
+                    .show()
+            }
+        }
+    }
+
     private fun printPdfWithAndroidService() {
         val uri = selectedPdf
         if (uri == null) {
@@ -763,7 +836,7 @@ class MainActivity : Activity() {
         printHp1020UsbPages((firstPage..minOf(lastPage, pageCount)).toList())
     }
 
-    private fun printHp1020UsbPages(pages: List<Int>) {
+    private fun printHp1020UsbPages(pages: List<Int>, forceLandscape: Boolean = false) {
         val device = selectedDevice
         val uri = selectedPdf
         if (device == null || uri == null) {
@@ -795,8 +868,8 @@ class MainActivity : Activity() {
                 val jobDir = File(cacheDir, "foo2zjs-jobs").apply { mkdirs() }
                 val report = StringBuilder("تعداد صفحات درخواستی: ${pages.size}\n")
                 for (sourcePageNumber in pages) {
-                    val raster = if (selectedImage) rasterizer.rasterizeImage(uri, 600)
-                        else rasterizer.rasterize(uri, 600, sourcePageNumber, sourcePageNumber)
+                    val raster = if (selectedImage) rasterizer.rasterizeImage(uri, 600, forceLandscape, selectedImageCrop)
+                        else rasterizer.rasterize(uri, 600, sourcePageNumber, sourcePageNumber, forceLandscape)
                     val page = raster.pages.firstOrNull()
                         ?: throw IOException("رندر صفحه $sourcePageNumber خروجی نداشت.")
                     val zjs = File(jobDir, "page-$sourcePageNumber.zjs")
@@ -891,6 +964,7 @@ class MainActivity : Activity() {
             } else if (requestCode == REQUEST_PDF || requestCode == REQUEST_IMAGE) {
                 selectedPdf = uri
                 selectedImage = requestCode == REQUEST_IMAGE
+                selectedImageCrop = null
                 rasterSummary = null
                 val kind = if (selectedImage) "تصویر" else "PDF"
                 status.text = "$kind انتخاب شد: ${queryDisplayName(uri) ?: uri.lastPathSegment}\nصفحه روی کاغذ A4 و بدون برش تنظیم می‌شود."
