@@ -244,7 +244,7 @@ class MainActivity : Activity() {
             val packageKey = "%04X:%04X".format(device.vendorId, device.productId)
             if (packageKey !in firmwareDownloaded && packageKey !in firmwareDownloadInProgress) {
                 firmwareDownloadInProgress.add(packageKey)
-                status.text = status.text.toString() + "\\nدر حال دریافت و بررسی Firmware مخصوص این مدل..."
+                status.text = status.text.toString() + "\nدر حال دریافت و بررسی Firmware مخصوص این مدل..."
                 worker.execute {
                     val result = runCatching {
                         PrinterProfileCatalog.downloadFirmware(
@@ -258,11 +258,11 @@ class MainActivity : Activity() {
                             firmwareDownloaded.add(packageKey)
                             if (selectedDevice?.deviceId == device.deviceId) {
                                 status.text = status.text.toString() +
-                                    "\\nFirmware دانلود و از نظر اندازه و SHA-256 تأیید شد."
+                                    "\nFirmware دانلود و از نظر اندازه و SHA-256 تأیید شد."
                             }
                         } else if (selectedDevice?.deviceId == device.deviceId) {
                             status.text = status.text.toString() +
-                                "\\nدریافت Firmware ناموفق بود: ${result.exceptionOrNull()?.message}"
+                                "\nدریافت Firmware ناموفق بود: ${result.exceptionOrNull()?.message}"
                         }
                     }
                 }
