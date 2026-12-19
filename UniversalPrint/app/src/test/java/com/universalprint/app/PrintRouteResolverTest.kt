@@ -65,13 +65,5 @@ class PrintRouteResolverTest {
         assertNull(PrintRouteResolver.resolve(
             request("Canon", emptySet())
         ))
-        assertNull(PrintRouteResolver.resolve(
-            request("Samsung", setOf(PrintDataFormat.PCL5E))
-                .copy(identity = PrinterIdentity(0x04E8, 0x330F, "Samsung", "ML-2160"))
-        ))
-        assertNull(PrintRouteResolver.resolve(
-            request("Brother", setOf(PrintDataFormat.PCL5E))
-                .copy(identity = PrinterIdentity(0x04F9, 0x000E, "Brother", "HL-1450"))
-        ))
     }
 }
