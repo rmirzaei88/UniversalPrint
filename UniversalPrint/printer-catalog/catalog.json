@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 4,
+  "catalogVersion": 5,
   "profiles": [
     {
       "vendorId": 1008,
       "productId": 15895,
       "model": "HP LaserJet P1006",
-      "engine": "FOO2XQX"
+      "engine": "UNSUPPORTED"
     },
     {
       "vendorId": 1008,
