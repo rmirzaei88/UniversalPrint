@@ -43,6 +43,14 @@ class PrintRouteResolverTest {
     }
 
     @Test
+    fun acceptsSuccessfulUsbTransferForEveryEngineFormat() {
+        assertEquals(true, PrintTransferStatus.isSuccessful("داده XQX به طول 120 بایت از USB ارسال شد"))
+        assertEquals(true, PrintTransferStatus.isSuccessful("داده ZJSTREAM به طول 120 بایت از USB ارسال شد"))
+        assertEquals(false, PrintTransferStatus.isSuccessful("ارسال داده چاپ پس از 0 بایت متوقف شد"))
+        assertEquals(false, PrintTransferStatus.isSuccessful("هیچ رابط دارای Bulk OUT پیدا نشد"))
+    }
+
+    @Test
     fun doesNotGuessWhenNoCompatibleLanguageIsAdvertised() {
         assertNull(PrintRouteResolver.resolve(request("Unknown", emptySet())))
     }
