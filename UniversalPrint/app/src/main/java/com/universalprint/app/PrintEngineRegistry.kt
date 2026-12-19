@@ -28,7 +28,7 @@ data class PrintRoute(
     val reason: String
 )
 
-/** Describes engines reviewed and shipped in the APK; remote catalog data cannot load executable code. */
+/** Describes engines reviewed and actually shipped in the APK. */
 data class PrintEngineDescriptor(
     val id: PrinterProfileCatalog.Engine,
     val acceptedInputs: Set<PrintDataFormat>,
@@ -38,6 +38,9 @@ data class PrintEngineDescriptor(
 )
 
 object PrintEngineRegistry {
+    // Only engines with an implemented Android/JNI converter are routable.
+    // PCL and PostScript remain known data formats, but are deliberately excluded
+    // until real raster-to-language converters are shipped and tested.
     private val descriptors = listOf(
         PrintEngineDescriptor(PrinterProfileCatalog.Engine.FOO2ZJS_HP1020,
             setOf(PrintDataFormat.PDF, PrintDataFormat.IMAGE), PrintDataFormat.ZJSTREAM,
@@ -47,13 +50,7 @@ object PrintEngineRegistry {
             setOf(PrintDataFormat.ZJSTREAM), true),
         PrintEngineDescriptor(PrinterProfileCatalog.Engine.FOO2XQX,
             setOf(PrintDataFormat.PDF, PrintDataFormat.IMAGE), PrintDataFormat.XQX,
-            setOf(PrintDataFormat.XQX), true),
-        PrintEngineDescriptor(PrinterProfileCatalog.Engine.PCL,
-            setOf(PrintDataFormat.PDF, PrintDataFormat.IMAGE), PrintDataFormat.PCL,
-            setOf(PrintDataFormat.PCL), true),
-        PrintEngineDescriptor(PrinterProfileCatalog.Engine.POSTSCRIPT,
-            setOf(PrintDataFormat.PDF, PrintDataFormat.IMAGE), PrintDataFormat.POSTSCRIPT,
-            setOf(PrintDataFormat.POSTSCRIPT), true)
+            setOf(PrintDataFormat.XQX), true)
     )
 
     fun find(id: PrinterProfileCatalog.Engine): PrintEngineDescriptor? =
@@ -78,7 +75,7 @@ object PrintRouteResolver {
         return PrintRoute(
             engine = selected.id,
             outputFormat = selected.emittedFormat,
-            reason = "Printer capabilities match the selected, preinstalled engine."
+            reason = "Printer capabilities match an implemented, preinstalled engine."
         )
     }
 }
