@@ -130,9 +130,20 @@ class UsbPrinterManager(context: Context) {
         sendPrintData(device, file, onProgress)
 
     /** Sends data produced by the selected preinstalled engine through a verified Bulk OUT endpoint. */
-    fun sendPrintData(device: UsbDevice, file: File, onProgress: (Long) -> Unit): String {
-        val profile = PrinterProfileCatalog.find(device)
-            ?: return "برای این پرینتر پروفایل تأییدشده‌ای وجود ندارد؛ ارسال متوقف شد."
+    fun sendPrintData(device: UsbDevice, file: File, onProgress: (Long) -> Unit): String =
+        sendPrintData(device, PrinterProfileCatalog.find(device), file, onProgress)
+
+    /** Sends data using a catalog profile or a temporary standards-verified profile. */
+    fun sendPrintData(
+        device: UsbDevice,
+        profile: PrinterProfileCatalog.Profile?,
+        file: File,
+        onProgress: (Long) -> Unit
+    ): String {
+        if (profile == null)
+            return "برای این پرینتر پروفایل تأییدشده‌ای وجود ندارد؛ ارسال متوقف شد."
+        if (profile.vendorId != device.vendorId || profile.productId != device.productId)
+            return "پروفایل با شناسه USB پرینتر مطابقت ندارد؛ ارسال متوقف شد."
         val descriptor = PrintEngineRegistry.find(profile.engine)
             ?: return "موتور چاپ این مدل در برنامه نصب نشده است."
         if (!file.isFile || file.length() <= 0L)
