@@ -125,14 +125,24 @@ class UsbPrinterManager(context: Context) {
         }
     }
 
-    /** Sends a completed ZjStream job to the HP 1020 bulk OUT endpoint. */
-    fun sendZjStream(device: UsbDevice, file: File, onProgress: (Long) -> Unit): String {
+    /** Backward-compatible name; routes the selected profile's actual output format over USB. */
+    fun sendZjStream(device: UsbDevice, file: File, onProgress: (Long) -> Unit): String =
+        sendPrintData(device, file, onProgress)
+
+    /** Sends data produced by the selected preinstalled engine through a verified Bulk OUT endpoint. */
+    fun sendPrintData(device: UsbDevice, file: File, onProgress: (Long) -> Unit): String {
         val profile = PrinterProfileCatalog.find(device)
             ?: return "برای این پرینتر پروفایل تأییدشده‌ای وجود ندارد؛ ارسال متوقف شد."
-        if (profile.engine !in setOf(PrinterProfileCatalog.Engine.FOO2ZJS_HP1020, PrinterProfileCatalog.Engine.FOO2ZJS, PrinterProfileCatalog.Engine.FOO2XQX))
-            return "موتور ZjStream برای این مدل تأیید نشده است."
+        val descriptor = PrintEngineRegistry.find(profile.engine)
+            ?: return "موتور چاپ این مدل در برنامه نصب نشده است."
         if (!file.isFile || file.length() <= 0L)
-            return "فایل ZjStream خالی یا نامعتبر است."
+            return "فایل خروجی موتور چاپ خالی یا نامعتبر است."
+        if (descriptor.emittedFormat == PrintDataFormat.XQX) {
+            val header = ByteArray(4)
+            val read = FileInputStream(file).use { it.read(header) }
+            if (read != 4 || !header.contentEquals(byteArrayOf(0x2c, 0x58, 0x51, 0x58)))
+                return "سرآیند XQX با خروجی موتور انتخاب‌شده مطابقت ندارد؛ ارسال USB متوقف شد."
+        }
 
         val connection = open(device) ?: return "بازکردن USB ناموفق بود؛ مجوز اتصال را بررسی کنید."
         try {
@@ -165,14 +175,14 @@ class UsbPrinterManager(context: Context) {
                         while (offset < count) {
                             val sent = connection.bulkTransfer(endpoint, buffer, offset, count - offset, 30000)
                             if (sent <= 0)
-                                return "ارسال چاپ پس از $sentTotal بایت متوقف شد (کد $sent). وضعیت چاپگر را بررسی کنید."
+                                return "ارسال داده چاپ پس از $sentTotal بایت متوقف شد (کد $sent). وضعیت چاپگر را بررسی کنید."
                             offset += sent
                             sentTotal += sent
                             onProgress(sentTotal)
                         }
                     }
                 }
-                return "جریان ZjStream به طول $sentTotal بایت از USB ارسال شد؛ این تأیید انتقال است، نه تأیید چاپ فیزیکی."
+                return "داده ${descriptor.emittedFormat} به طول $sentTotal بایت از USB ارسال شد؛ این تأیید انتقال است، نه تأیید چاپ فیزیکی."
             } finally {
                 connection.releaseInterface(intf)
             }
