@@ -236,6 +236,8 @@ class MainActivity : Activity() {
                     PrinterProfileCatalog.Engine.FOO2ZJS_HP1020 -> "درایور مستقیم USB آماده است.\n"
                     PrinterProfileCatalog.Engine.FOO2ZJS -> "موتور foo2zjs و مسیر USB آماده‌اند؛ چاپ واقعی این مدل باید آزمایش شود.\n"
                     PrinterProfileCatalog.Engine.FOO2XQX -> "موتور foo2xqx برای تبدیل صفحه فعال است؛ Firmware پرینتر باید پیش از چاپ ارسال شود.\n"
+                    PrinterProfileCatalog.Engine.PCL5E -> "موتور عمومی PCL5e آماده چاپ است.\n"
+                    PrinterProfileCatalog.Engine.POSTSCRIPT -> "موتور عمومی PostScript آماده چاپ است.\n"
                     else -> "برای این مدل موتور چاپ آماده نیست.\n"
                 })
             } else {
