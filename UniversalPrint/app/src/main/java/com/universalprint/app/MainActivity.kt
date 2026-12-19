@@ -853,7 +853,7 @@ class MainActivity : Activity() {
             return
         }
         val profileKey = "%04X_%04X".format(device.vendorId, device.productId)
-        val requiresProfileFirmware = profile.engine != PrinterProfileCatalog.Engine.FOO2ZJS_HP1020 && profile.firmware != null
+        val requiresProfileFirmware = profile.engine == PrinterProfileCatalog.Engine.FOO2XQX || profile.firmware != null
         if ((profile.engine == PrinterProfileCatalog.Engine.FOO2ZJS_HP1020 && !firmwareTransferredThisSession) ||
             (requiresProfileFirmware && profileKey !in firmwareTransferredProfiles)) {
             status.text = if (profile.engine == PrinterProfileCatalog.Engine.FOO2ZJS_HP1020)
