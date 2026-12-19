@@ -23,7 +23,7 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
     data class PageRaster(val file: File, val width: Int, val height: Int, val bytes: Long)
     data class Result(val pages: List<PageRaster>, val dpi: Int)
 
-    fun rasterize(uri: Uri, dpi: Int = 600, firstPage: Int = 1, lastPage: Int = Int.MAX_VALUE, forceLandscape: Boolean? = null): Result {
+    fun rasterize(uri: Uri, dpi: Int = 600, firstPage: Int = 1, lastPage: Int = Int.MAX_VALUE, forceLandscape: Boolean? = null, portraitFeedLandscape: Boolean = false): Result {
         require(dpi in 150..600) { "DPI پشتیبانی نمی‌شود." }
         val descriptor = resolver.openFileDescriptor(uri, "r")
             ?: throw IllegalArgumentException("باز کردن PDF ناموفق بود.")
@@ -37,10 +37,10 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
                 for (pageNumber in firstPage..endPage) {
                     renderer.openPage(pageNumber - 1).use { page ->
                         val landscape = forceLandscape ?: (page.width > page.height)
-                        val width = if (landscape) A4_LONG(dpi) else A4_SHORT(dpi)
-                        val height = if (landscape) A4_SHORT(dpi) else A4_LONG(dpi)
+                        val width = if (portraitFeedLandscape) A4_SHORT(dpi) else if (landscape) A4_LONG(dpi) else A4_SHORT(dpi)
+                        val height = if (portraitFeedLandscape) A4_LONG(dpi) else if (landscape) A4_SHORT(dpi) else A4_LONG(dpi)
                         val file = File(outputDir, "page-$pageNumber.pbm")
-                        renderPageToPbm(page, file, width, height)
+                        renderPageToPbm(page, file, width, height, portraitFeedLandscape && landscape)
                         results += PageRaster(file, width, height, file.length())
                     }
                 }
@@ -52,7 +52,7 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
     }
 
     /** Decodes a photo safely and places it, without cropping, on a white A4 page. */
-    fun rasterizeImage(uri: Uri, dpi: Int = 600, forceLandscape: Boolean? = null): Result {
+    fun rasterizeImage(uri: Uri, dpi: Int = 600, forceLandscape: Boolean? = null, crop: RectF? = null, portraitFeedLandscape: Boolean = false): Result {
         require(dpi in 150..600) { "DPI پشتیبانی نمی‌شود." }
         // Some Android document/photo providers expose a short-lived stream. Copy once
         // to app cache, then decode the same stable local file for both bounds and pixels.
@@ -88,14 +88,25 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
                 Bitmap.createBitmap(decodedImage, 0, 0, decodedImage.width, decodedImage.height, orientationMatrix, true)
                     .also { decodedImage.recycle() }
             }
+            val croppedImage = if (crop != null) {
+                val left = (crop.left.coerceIn(0f, 1f) * image.width).toInt().coerceIn(0, image.width - 1)
+                val top = (crop.top.coerceIn(0f, 1f) * image.height).toInt().coerceIn(0, image.height - 1)
+                val right = (crop.right.coerceIn(0f, 1f) * image.width).toInt().coerceIn(left + 1, image.width)
+                val bottom = (crop.bottom.coerceIn(0f, 1f) * image.height).toInt().coerceIn(top + 1, image.height)
+                Bitmap.createBitmap(image, left, top, right - left, bottom - top)
+            } else image
+            val landscape = forceLandscape ?: (croppedImage.width > croppedImage.height)
+            val width = if (portraitFeedLandscape) A4_SHORT(dpi) else if (landscape) A4_LONG(dpi) else A4_SHORT(dpi)
+            val height = if (portraitFeedLandscape) A4_LONG(dpi) else if (landscape) A4_SHORT(dpi) else A4_LONG(dpi)
+            val printImage = if (portraitFeedLandscape && landscape) {
+                Bitmap.createBitmap(croppedImage, 0, 0, croppedImage.width, croppedImage.height,
+                    Matrix().apply { setRotate(90f) }, true)
+            } else croppedImage
             try {
-            val landscape = forceLandscape ?: (image.width > image.height)
-            val width = if (landscape) A4_LONG(dpi) else A4_SHORT(dpi)
-            val height = if (landscape) A4_SHORT(dpi) else A4_LONG(dpi)
             require(width.toLong() * height.toLong() <= MAX_PIXELS) { "ابعاد صفحه بیش از حد بزرگ است." }
-            val scale = min(width / image.width.toFloat(), height / image.height.toFloat()) * PHOTO_CONTENT_SCALE
-            val drawW = image.width * scale
-            val drawH = image.height * scale
+            val scale = min(width / printImage.width.toFloat(), height / printImage.height.toFloat()) * PHOTO_CONTENT_SCALE
+            val drawW = printImage.width * scale
+            val drawH = printImage.height * scale
             val left = (width - drawW) / 2f
             val top = (height - drawH) / 2f
             val outputDir = prepareOutputDir()
@@ -110,7 +121,7 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
                         band.eraseColor(Color.WHITE)
                         val canvas = Canvas(band)
                         canvas.translate(0f, -y.toFloat())
-                        canvas.drawBitmap(image, null, RectF(left, top, left + drawW, top + drawH),
+                        canvas.drawBitmap(printImage, null, RectF(left, top, left + drawW, top + drawH),
                             Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
                         writeBand(out, band)
                     } finally { band.recycle() }
@@ -118,13 +129,14 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
                 }
             }
             return Result(listOf(PageRaster(file, width, height, file.length())), dpi)
-        } finally { image.recycle() }
+            } finally { if (printImage !== croppedImage) printImage.recycle() }
+        } finally { if (croppedImage !== image) croppedImage.recycle(); image.recycle() }
         } finally {
             sourceFile.delete()
         }
     }
 
-    private fun renderPageToPbm(page: PdfRenderer.Page, file: File, width: Int, height: Int) {
+    private fun renderPageToPbm(page: PdfRenderer.Page, file: File, width: Int, height: Int, rotateLandscape: Boolean) {
         require(width.toLong() * height.toLong() <= MAX_PIXELS) { "صفحه در وضوح انتخاب‌شده بیش از حد بزرگ است." }
         val scale = min(width / page.width.toFloat(), height / page.height.toFloat()) * PAGE_CONTENT_SCALE
         val contentW = page.width * scale
@@ -139,9 +151,19 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
                 val bitmap = Bitmap.createBitmap(width, bandHeight, Bitmap.Config.ARGB_8888)
                 try {
                     bitmap.eraseColor(Color.WHITE)
-                    val matrix = Matrix().apply {
-                        setScale(scale, scale)
-                        postTranslate(offsetX, offsetY - top)
+                    val matrix = if (rotateLandscape) {
+                        Matrix().apply {
+                            setValues(floatArrayOf(
+                                0f, -scale, offsetX + page.height * scale,
+                                scale, 0f, offsetY - top,
+                                0f, 0f, 1f
+                            ))
+                        }
+                    } else {
+                        Matrix().apply {
+                            setScale(scale, scale)
+                            postTranslate(offsetX, offsetY - top)
+                        }
                     }
                     page.render(bitmap, Rect(0, 0, width, bandHeight), matrix,
                         PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
@@ -183,7 +205,7 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
     private fun A4_LONG(dpi: Int) = (297.0 / 25.4 * dpi).roundToInt()
 
     companion object {
-        private const val BLACK_THRESHOLD = 180
+        private const val BLACK_THRESHOLD = 165
         private const val BAND_HEIGHT = 384
         private const val MAX_PIXELS = 40_000_000L
         private const val MAX_IMAGE_SIDE = 3200
