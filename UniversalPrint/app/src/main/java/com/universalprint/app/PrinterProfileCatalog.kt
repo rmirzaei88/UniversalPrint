@@ -18,7 +18,7 @@ import java.security.MessageDigest
  * never downloads executable code.
  */
 object PrinterProfileCatalog {
-    enum class Engine { FOO2ZJS_HP1020, FOO2ZJS, FOO2XQX, PCL, POSTSCRIPT, UNSUPPORTED }
+    enum class Engine { FOO2ZJS_HP1020, FOO2ZJS, FOO2XQX, PCL5E, POSTSCRIPT, UNSUPPORTED }
 
     data class FirmwareAsset(
         val fileName: String,
@@ -103,7 +103,7 @@ object PrinterProfileCatalog {
                     "FOO2ZJS_HP1020" -> Engine.FOO2ZJS_HP1020
                     "FOO2ZJS" -> Engine.FOO2ZJS
                     "FOO2XQX" -> Engine.FOO2XQX
-                    "PCL" -> Engine.PCL
+                    "PCL5E" -> Engine.PCL5E
                     "POSTSCRIPT" -> Engine.POSTSCRIPT
                     else -> Engine.UNSUPPORTED
                 }
@@ -181,7 +181,7 @@ object PrinterProfileCatalog {
         Engine.FOO2ZJS_HP1020 -> "موتور foo2zjs مخصوص HP 1020"
         Engine.FOO2ZJS -> "موتور foo2zjs"
         Engine.FOO2XQX -> "موتور foo2xqx"
-        Engine.PCL -> "موتور PCL"
+        Engine.PCL5E -> "موتور PCL5e"
         Engine.POSTSCRIPT -> "موتور PostScript"
         Engine.UNSUPPORTED -> "بدون موتور چاپ تأییدشده"
     }
