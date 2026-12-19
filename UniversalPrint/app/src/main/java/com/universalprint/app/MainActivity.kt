@@ -255,7 +255,7 @@ class MainActivity : Activity() {
                             deviceId.manufacturer?.let { add("سازنده IEEE-1284: $it") }
                             deviceId.model?.let { add("مدل IEEE-1284: $it") }
                             if (deviceId.commandSets.isNotEmpty())
-                                add("زبان‌های اعلام‌شده: \${deviceId.commandSets.joinToString(", ")}")
+                                add("زبان‌های اعلام‌شده: ${deviceId.commandSets.joinToString(", ")}")
                             deviceId.description?.let { add("توضیحات دستگاه: $it") }
                         }
                         if (details.isNotEmpty())
