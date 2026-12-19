@@ -102,8 +102,9 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
             val height = A4_LONG(dpi)
             require(width.toLong() * height.toLong() <= MAX_PIXELS) { "ابعاد صفحه بیش از حد بزرگ است." }
             val printImage = if (forceLandscape) {
-                Bitmap.createBitmap(image, 0, 0, image.width, image.height, Matrix().apply { setRotate(90f) }, true)
-            } else image
+                Bitmap.createBitmap(croppedImage, 0, 0, croppedImage.width, croppedImage.height, Matrix().apply { setRotate(90f) }, true)
+                    .also { croppedImage.recycle() }
+            } else croppedImage
             try {
             val scale = min(width / printImage.width.toFloat(), height / printImage.height.toFloat()) * PHOTO_CONTENT_SCALE
             val drawW = printImage.width * scale
@@ -131,8 +132,7 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
             }
             return Result(listOf(PageRaster(file, width, height, file.length())), dpi)
         } finally {
-            if (printImage !== image) printImage.recycle()
-            image.recycle()
+            printImage.recycle()
         }
         } finally {
             sourceFile.delete()
