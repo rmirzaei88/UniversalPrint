@@ -1,34 +1,38 @@
 # UniversalPrint
 
-Android USB OTG printing application.
+برنامه اندروید برای چاپ مستقیم از طریق USB OTG و استفاده از Android Print Framework برای چاپگرهای شبکه‌ای/سرویس‌های نصب‌شده.
 
-Current source version: **0.11.0** (versionCode 14).
+**نسخه توسعه: 0.17.0 (versionCode 23)**
 
-The HP LaserJet 1020 path includes PDF rasterization, native foo2zjs/JNI conversion to ZjStream, and USB Bulk OUT transfer. GitHub Actions build #31 successfully compiled and packaged the arm64 native library and debug APK.
+## موتورهای چاپ موجود در APK
 
-Physical printing and firmware acceptance still require validation on a real HP LaserJet 1020.
+| موتور | خروجی | وضعیت |
+|---|---|---|
+| OpenPrinting foo2zjs | ZjStream | مسیر اصلی HP LaserJet 1020 و پروفایل‌های سازگار |
+| foo2xqx | XQX | فقط مدل‌هایی که واقعاً XQX می‌پذیرند |
+| PCL5e | PCL5e | فقط وقتی پشتیبانی PCL5/PCL5e صریحاً اعلام شده باشد |
+| PostScript Level 2 | PostScript | فقط دستگاه‌های دارای PostScript صریح/پروفایل تأییدشده |
 
-See [Persian changelog](UniversalPrint/CHANGELOG_FA.md) and [native engine status](UniversalPrint/native/README_FA.md).
+تشخیص IEEE-1284 و کاتالوگ USB برای شناسایی مدل و قابلیت‌ها استفاده می‌شود. پروفایل جدیدی که از یک موتور موجود استفاده کند، می‌تواند فقط با تغییر کاتالوگ اضافه شود؛ نیازی به تغییر کد برنامه برای هر شناسه USB نیست.
 
+## محدودیت‌های مهم
 
-## نسخه 0.12.0
+شناسایی یک پرینتر به معنی آماده‌بودن موتور چاپ آن نیست. مدل‌هایی که پروتکل اختصاصی یا موتور هنوز پیاده‌سازی‌نشده دارند، عمداً فقط شناسایی می‌شوند:
+- Samsung ML-2160 / خانواده SPL-QPDL: موتور اختصاصی QPDL هنوز در APK نیست.
+- Canon LBP2900 / CAPT: پروتکل اختصاصی CAPT هنوز پیاده‌سازی نشده است.
+- HP P1006: تا زمان فراهم‌شدن Firmware معتبر و قابل‌تأیید، مسیر چاپ فعال نیست.
+- PWG Raster و Apple Raster/URF: فعلاً تشخیص قابلیت، بدون مبدل خروجی.
 
-- رابط کاربری فارسی بازطراحی شده و بخش‌های اتصال، آماده‌سازی و چاپ از هم جدا شده‌اند.
-- فایل Firmware مدل HP LaserJet 1020 با نام `sihp1020.dl` فقط یک‌بار از طریق برنامه وارد و در فضای خصوصی برنامه ذخیره می‌شود.
-- پس از شناسایی مجدد پرینتر و دریافت مجوز USB، برنامه تلاش می‌کند Firmware ذخیره‌شده را خودکار ارسال کند.
-- ارسال خودکار فقط پس از انتقال موفق USB به‌عنوان انجام‌شده علامت می‌خورد؛ پذیرش Firmware و چاپ فیزیکی همچنان باید روی پرینتر واقعی بررسی شود.
-- به‌دلیل وضعیت حقوقی/مجوز فایل اختصاصی HP، Firmware داخل APK توزیع نمی‌شود و کاربر باید یک‌بار فایل معتبر را وارد کند.
+برای این مدل‌ها داده PCL یا PostScript حدسی ارسال نمی‌شود؛ این کار می‌تواند باعث چاپ نامفهوم یا گیرکردن صف چاپ شود.
 
+## ساخت و آزمون
 
-## نسخه 0.13.0
+GitHub Actions روی شاخه توسعه، APK را می‌سازد و تست‌های واحد را اجرا می‌کند. خروجی فعلی Debug APK است و امضای انتشار نهایی ندارد.
 
-- دکمه دریافت خودکار Firmware مخصوص HP LaserJet 1020 اضافه شد.
-- فایل از GitHub Contents API به‌صورت داده Base64 دریافت می‌شود تا به‌جای بازشدن پیش‌نمایش ویدیو/مرورگر، مستقیماً داخل برنامه ذخیره شود.
-- پیش از ذخیره، نام فایل، اندازه و سربرگ PJL بررسی می‌شود؛ سپس فایل در فضای خصوصی برنامه ذخیره و در صورت اتصال و داشتن مجوز USB، ارسال خودکار آغاز می‌شود.
-- منبع Firmware یک مخزن ثالث است، نه وب‌سایت رسمی HP؛ اصالت منبع به‌طور مستقل از سوی HP تأیید نشده است.
+- مخزن: https://github.com/rmirzaei88/UniversalPrint
+- شاخه توسعه: feature/0.17.0-universal-driver-platform
+- Pull Request: https://github.com/rmirzaei88/UniversalPrint/pull/3
+- تاریخچه تغییرات: [UniversalPrint/CHANGELOG_FA.md](UniversalPrint/CHANGELOG_FA.md)
+- وضعیت موتور بومی: [UniversalPrint/native/README_FA.md](UniversalPrint/native/README_FA.md)
 
-
-## نسخه 0.13.1
-
-- اصلاح بررسی خروجی ZjStream برای HP LaserJet 1020: سربرگ PJL ابتدای جریان نادیده گرفته می‌شود و امضای `JZJZ` در ادامهٔ پیشوند جستجو می‌شود.
-- این اصلاح خطای رد اشتباه خروجی معتبر را هدف می‌گیرد؛ چاپ فیزیکی همچنان نیازمند آزمایش روی چاپگر واقعی است.
+**توجه:** موفقیت Build و تست واحد، جایگزین آزمون چاپ فیزیکی روی هر مدل پرینتر نیست. برای اعلام پشتیبانی قطعی هر مدل باید حداقل یک چاپ واقعی PDF و عکس، چندصفحه‌ای و بررسی قطع کابل انجام شود.
