@@ -863,7 +863,8 @@ class MainActivity : Activity() {
         if (profile == null || profile.engine !in setOf(
                 PrinterProfileCatalog.Engine.FOO2ZJS_HP1020,
                 PrinterProfileCatalog.Engine.FOO2ZJS,
-                PrinterProfileCatalog.Engine.FOO2XQX
+                PrinterProfileCatalog.Engine.FOO2XQX,
+                PrinterProfileCatalog.Engine.PCL5E
             )) {
             status.text = "موتور چاپ تأییدشده برای این مدل موجود نیست."
             return
@@ -913,21 +914,22 @@ class MainActivity : Activity() {
                 val rasterizer = PdfRasterizer(contentResolver, cacheDir)
                 val engine = Foo2zjsEngine()
                 val xqxEngine = if (profile.engine == PrinterProfileCatalog.Engine.FOO2XQX) Foo2xqxEngine() else null
-                val jobDir = File(cacheDir, "foo2zjs-jobs").apply { mkdirs() }
+                val pcl5eEncoder = if (profile.engine == PrinterProfileCatalog.Engine.PCL5E) Pcl5eRasterEncoder() else null
+                val jobDir = File(cacheDir, "usb-print-jobs").apply { mkdirs() }
                 val report = StringBuilder("تعداد صفحات درخواستی: ${pages.size}\n")
                 for (sourcePageNumber in pages) {
                     val raster = if (selectedImage) rasterizer.rasterizeImage(uri, 600)
                         else rasterizer.rasterize(uri, 600, sourcePageNumber, sourcePageNumber)
                     val page = raster.pages.firstOrNull()
                         ?: throw IOException("رندر صفحه $sourcePageNumber خروجی نداشت.")
-                    val zjs = File(jobDir, "page-$sourcePageNumber.zjs")
-                    if (profile.engine == PrinterProfileCatalog.Engine.FOO2XQX) {
-                        xqxEngine!!.convertPbmToXqx(page.file, zjs, page.width, page.height)
-                    } else {
-                        engine.convertPbmToZj(page.file, zjs, page.width, page.height, if (profile.engine == PrinterProfileCatalog.Engine.FOO2ZJS_HP1020) "-z1" else profile.engineOption)
+                    val printData = File(jobDir, "page-$sourcePageNumber.${if (profile.engine == PrinterProfileCatalog.Engine.PCL5E) "pcl" else "prn"}")
+                    when (profile.engine) {
+                        PrinterProfileCatalog.Engine.FOO2XQX -> xqxEngine!!.convertPbmToXqx(page.file, printData, page.width, page.height)
+                        PrinterProfileCatalog.Engine.PCL5E -> pcl5eEncoder!!.convertPbm(page.file, printData, 600)
+                        else -> engine.convertPbmToZj(page.file, printData, page.width, page.height, if (profile.engine == PrinterProfileCatalog.Engine.FOO2ZJS_HP1020) "-z1" else profile.engineOption)
                     }
                     runOnUiThread { status.text = "صفحه $sourcePageNumber: در حال ارسال به پرینتر..." }
-                    val sent = usb.sendPrintData(device, zjs) { bytes ->
+                    val sent = usb.sendPrintData(device, printData) { bytes ->
                         runOnUiThread { status.text = "صفحه $sourcePageNumber: $bytes بایت ارسال شد..." }
                     }
                     report.append("صفحه $sourcePageNumber: $sent\n")
