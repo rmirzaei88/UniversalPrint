@@ -848,6 +848,28 @@ class MainActivity : Activity() {
             status.text = "موتور چاپ تأییدشده برای این مدل موجود نیست."
             return
         }
+        val descriptor = PrintEngineRegistry.find(profile.engine)
+        if (descriptor == null) {
+            status.text = "موتور انتخاب‌شده در این نسخه از برنامه نصب نشده است."
+            return
+        }
+        val hasBulkOut = usb.inspect(device).any { it.type == "BULK" && it.direction == "OUT" }
+        val route = PrintRouteResolver.resolve(
+            PrintRouteRequest(
+                identity = PrinterIdentity(device.vendorId, device.productId, device.manufacturerName, device.productName),
+                capabilities = PrinterCapabilities(
+                    acceptedFormats = descriptor.requiredPrinterFormats,
+                    usbBulkOut = hasBulkOut,
+                    evidence = "پروفایل تأییدشده USB برای ${profile.model}"
+                ),
+                inputFormat = if (selectedImage) PrintDataFormat.IMAGE else PrintDataFormat.PDF
+            ),
+            preferredEngine = profile.engine
+        )
+        if (route == null || route.engine != profile.engine || route.outputFormat != descriptor.emittedFormat) {
+            status.text = "با اطلاعات و قابلیت‌های تأییدشده این پرینتر مسیر چاپ امنی پیدا نشد."
+            return
+        }
         if (!usb.hasPermission(device)) {
             status.text = "مجوز USB برای چاپگر صادر نشده است."
             return
