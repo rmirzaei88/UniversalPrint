@@ -393,6 +393,8 @@ class MainActivity : Activity() {
             }
             runOnUiThread {
                 val cropView = CropSelectionView(this, bitmap)
+                cropView.minimumHeight = dp(380)
+                cropView.minimumWidth = dp(260)
                 val dialog = android.app.AlertDialog.Builder(this)
                     .setTitle("ناحیه دلخواه عکس را انتخاب کنید")
                     .setView(cropView)
