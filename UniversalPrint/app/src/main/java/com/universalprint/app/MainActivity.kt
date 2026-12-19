@@ -658,12 +658,21 @@ class MainActivity : Activity() {
         firmwareDownloadInProgress.add(key)
         status.text = "در حال دریافت Firmware مخصوص ${profile.model}..."
         worker.execute {
-            val result = runCatching { PrinterProfileCatalog.downloadFirmware(profile, File(filesDir, "firmware/$key")) }
+            val result = runCatching {
+                val firmwareFile = PrinterProfileCatalog.downloadFirmware(profile, File(filesDir, "firmware/$key"))
+                val transfer = if (selectedDevice?.deviceId == device.deviceId && usb.hasPermission(device)) {
+                    usb.uploadProfileFirmware(device, profile, firmwareFile) { sent ->
+                        runOnUiThread { status.text = "در حال ارسال Firmware: $sent بایت" }
+                    }
+                } else "Firmware دانلود و تأیید شد؛ برای ارسال، مجوز USB لازم است."
+                firmwareFile to transfer
+            }
             runOnUiThread {
                 firmwareDownloadInProgress.remove(key)
                 if (result.isSuccess) {
                     firmwareDownloaded.add(key)
-                    status.text = "Firmware مخصوص ${profile.model} دریافت و SHA-256 آن تأیید شد. فایل: ${result.getOrNull()?.name}"
+                    val transfer = result.getOrNull()!!.second
+                    status.text = "Firmware مخصوص ${profile.model} دانلود و SHA-256 آن تأیید شد.\\n$transfer"
                 } else {
                     status.text = "دریافت Firmware ناموفق بود: ${result.exceptionOrNull()?.message ?: "خطای نامشخص"}"
                 }
