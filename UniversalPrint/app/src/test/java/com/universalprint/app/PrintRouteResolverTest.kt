@@ -20,10 +20,14 @@ class PrintRouteResolverTest {
     )
 
     @Test
-    fun doesNotAdvertisePclOrPostscriptBeforeConvertersAreShipped() {
-        assertNull(PrintEngineRegistry.find(PrinterProfileCatalog.Engine.PCL))
+    fun onlyExplicitPcl5eCapabilityEnablesThePcl5eConverter() {
+        assertEquals(PrintDataFormat.PCL5E,
+            PrintEngineRegistry.find(PrinterProfileCatalog.Engine.PCL5E)?.emittedFormat)
         assertNull(PrintEngineRegistry.find(PrinterProfileCatalog.Engine.POSTSCRIPT))
-        assertNull(PrintRouteResolver.resolve(request("HP", setOf(PrintDataFormat.PCL))))
+        assertNull(PrintRouteResolver.resolve(request("HP", setOf(PrintDataFormat.PCL5E))))
+        val route = PrintRouteResolver.resolve(request("HP", setOf(PrintDataFormat.PCL5E)))
+        assertEquals(PrinterProfileCatalog.Engine.PCL5E, route?.engine)
+        assertEquals(PrintDataFormat.PCL5E, route?.outputFormat)
         assertNull(PrintRouteResolver.resolve(request("Canon", setOf(PrintDataFormat.POSTSCRIPT))))
     }
 
