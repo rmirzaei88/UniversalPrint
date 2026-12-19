@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://universalprint.example/schemas/printer-catalog.schema.json",
+  "title": "UniversalPrint Printer Catalog",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "catalogVersion", "printers"],
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "catalogVersion": { "type": "integer", "minimum": 1 },
+    "generatedAt": { "type": "string", "format": "date-time" },
+    "printers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "manufacturer", "model", "match", "status", "requirements"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9._-]+$" },
+          "manufacturer": { "type": "string", "minLength": 1 },
+          "model": { "type": "string", "minLength": 1 },
+          "match": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["vendorId", "productId"],
+              "properties": {
+                "vendorId": { "type": "integer", "minimum": 0, "maximum": 65535 },
+                "productId": { "type": "integer", "minimum": 0, "maximum": 65535 },
+                "interfaceClass": { "type": "integer", "minimum": 0, "maximum": 255 },
+                "interfaceSubClass": { "type": "integer", "minimum": 0, "maximum": 255 },
+                "interfaceProtocol": { "type": "integer", "minimum": 0, "maximum": 255 }
+              },
+              "additionalProperties": false
+            }
+          },
+          "status": { "enum": ["supported", "experimental", "identified_only", "not_supported"] },
+          "printLanguage": { "type": ["string", "null"] },
+          "requirements": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["engineId", "firmwareArtifactId"],
+            "properties": {
+              "engineId": { "type": ["string", "null"] },
+              "firmwareArtifactId": { "type": ["string", "null"] },
+              "profileArtifactId": { "type": ["string", "null"] }
+            }
+          }
+        }
+      }
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind", "version", "url", "sizeBytes", "sha256", "compatiblePrinters", "license"],
+        "properties": {
+          "id": { "type": "string" },
+          "kind": { "enum": ["FIRMWARE", "PPD_OR_PROFILE", "COLOR_PROFILE"] },
+          "version": { "type": "string" },
+          "url": { "type": "string", "format": "uri", "pattern": "^https://" },
+          "sizeBytes": { "type": "integer", "minimum": 1, "maximum": 33554432 },
+          "sha256": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" },
+          "compatiblePrinters": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+          "license": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}
