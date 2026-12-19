@@ -166,7 +166,7 @@ class MainActivity : Activity() {
             .setItems(items) { _, which ->
                 when (which) {
                     0 -> testUsbAccess()
-                    1 -> downloadHp1020Firmware()
+                    1 -> downloadSelectedPrinterFirmware()
                     2 -> chooseFirmware()
                     3 -> uploadFirmware()
                     4 -> inspectPdf()
@@ -240,34 +240,6 @@ class MainActivity : Activity() {
             append(endpoints.joinToString("\n") { "IF ${it.interfaceId} / ${it.direction} / ${it.type} / آدرس ${it.endpointAddress}" })
         }
         if (hp && usb.hasPermission(device)) maybeAutoUploadFirmware(device)
-        if (profile?.firmware != null) {
-            val packageKey = "%04X:%04X".format(device.vendorId, device.productId)
-            if (packageKey !in firmwareDownloaded && packageKey !in firmwareDownloadInProgress) {
-                firmwareDownloadInProgress.add(packageKey)
-                status.text = status.text.toString() + "\nدر حال دریافت و بررسی Firmware مخصوص این مدل..."
-                worker.execute {
-                    val result = runCatching {
-                        PrinterProfileCatalog.downloadFirmware(
-                            profile,
-                            File(filesDir, "firmware/${packageKey.replace(':', '_')}")
-                        )
-                    }
-                    runOnUiThread {
-                        firmwareDownloadInProgress.remove(packageKey)
-                        if (result.isSuccess) {
-                            firmwareDownloaded.add(packageKey)
-                            if (selectedDevice?.deviceId == device.deviceId) {
-                                status.text = status.text.toString() +
-                                    "\nFirmware دانلود و از نظر اندازه و SHA-256 تأیید شد."
-                            }
-                        } else if (selectedDevice?.deviceId == device.deviceId) {
-                            status.text = status.text.toString() +
-                                "\nدریافت Firmware ناموفق بود: ${result.exceptionOrNull()?.message}"
-                        }
-                    }
-                }
-            }
-        }
         if (profile == null && potentialPrinter && device.deviceId !in catalogLookupInProgress) {
             catalogLookupInProgress.add(device.deviceId)
             status.text = status.text.toString() + "\nدر حال بررسی کاتالوگ آنلاین مدل و درایور..."
@@ -667,6 +639,34 @@ class MainActivity : Activity() {
      * Downloads the HP 1020 firmware through GitHub Contents API.
      * Base64 JSON avoids browser preview/MIME handling; the PJL header is validated.
      */
+    /** Firmware action is selected from the currently attached printer profile. */
+    private fun downloadSelectedPrinterFirmware() {
+        val device = selectedDevice
+        if (device == null) { status.text = "ابتدا پرینتر را با USB وصل و شناسایی کن."; return }
+        val profile = PrinterProfileCatalog.find(device)
+        if (profile == null) { status.text = "مدل هنوز در کاتالوگ نیست؛ اتصال اینترنت را بررسی و دوباره اسکن کن."; return }
+        if (profile.engine == PrinterProfileCatalog.Engine.FOO2ZJS_HP1020) { downloadHp1020Firmware(); return }
+        if (profile.firmware == null) {
+            status.text = "مدل ${profile.model} شناسایی شد. در کاتالوگ فعلی برای این مدل Firmware جداگانه تعریف نشده است؛ فایل مدل دیگری را جایگزین نکن."
+            return
+        }
+        val key = "%04X_%04X".format(device.vendorId, device.productId)
+        if (key in firmwareDownloadInProgress) { status.text = "دریافت Firmware همین مدل در حال انجام است."; return }
+        firmwareDownloadInProgress.add(key)
+        status.text = "در حال دریافت Firmware مخصوص ${profile.model}..."
+        worker.execute {
+            val result = runCatching { PrinterProfileCatalog.downloadFirmware(profile, File(filesDir, "firmware/$key")) }
+            runOnUiThread {
+                firmwareDownloadInProgress.remove(key)
+                if (result.isSuccess) {
+                    firmwareDownloaded.add(key)
+                    status.text = "Firmware مخصوص ${profile.model} دریافت و SHA-256 آن تأیید شد. فایل: ${result.getOrNull()?.name}"
+                } else {
+                    status.text = "دریافت Firmware ناموفق بود: ${result.exceptionOrNull()?.message ?: "خطای نامشخص"}"
+                }
+            }
+        }
+    }
     private fun downloadHp1020Firmware() {
         if (savedFirmwareFile.isFile && savedFirmwareFile.length() in MIN_FIRMWARE_BYTES..MAX_FIRMWARE_BYTES) {
             status.text = "Firmware معتبر از قبل در حافظه برنامه وجود دارد؛ برای ارسال به چاپگر گزینه ارسال مجدد Firmware را بزنید."
@@ -800,16 +800,19 @@ class MainActivity : Activity() {
             status.text = "ابتدا پرینتر را وصل و فایل PDF یا عکس را انتخاب کنید."
             return
         }
-        if (device.vendorId != UsbPrinterManager.HP_VENDOR_ID ||
-            device.productId != UsbPrinterManager.HP_LASERJET_1020_PRODUCT_ID) {
-            status.text = "این مسیر فقط برای HP LaserJet 1020 است."
+        val profile = PrinterProfileCatalog.find(device)
+        if (profile == null || profile.engine !in setOf(
+                PrinterProfileCatalog.Engine.FOO2ZJS_HP1020,
+                PrinterProfileCatalog.Engine.FOO2ZJS
+            )) {
+            status.text = "موتور چاپ تأییدشده برای این مدل موجود نیست."
             return
         }
         if (!usb.hasPermission(device)) {
             status.text = "مجوز USB برای چاپگر صادر نشده است."
             return
         }
-        if (!firmwareTransferredThisSession) {
+        if (profile.engine == PrinterProfileCatalog.Engine.FOO2ZJS_HP1020 && !firmwareTransferredThisSession) {
             status.text = "ابتدا Firmware رسمی sihp1020.dl را پس از روشن‌کردن چاپگر ارسال کنید."
             return
         }
@@ -830,7 +833,7 @@ class MainActivity : Activity() {
                     val page = raster.pages.firstOrNull()
                         ?: throw IOException("رندر صفحه $sourcePageNumber خروجی نداشت.")
                     val zjs = File(jobDir, "page-$sourcePageNumber.zjs")
-                    engine.convertPbmToZj(page.file, zjs, page.width, page.height)
+                    engine.convertPbmToZj(page.file, zjs, page.width, page.height, if (profile.engine == PrinterProfileCatalog.Engine.FOO2ZJS_HP1020) "-z1" else profile.engineOption)
                     runOnUiThread { status.text = "صفحه $sourcePageNumber: در حال ارسال به پرینتر..." }
                     val sent = usb.sendZjStream(device, zjs) { bytes ->
                         runOnUiThread { status.text = "صفحه $sourcePageNumber: $bytes بایت ارسال شد..." }
