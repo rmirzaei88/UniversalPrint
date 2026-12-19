@@ -26,6 +26,16 @@ Example for a foo2zjs model:
 
 Firmware is downloaded only after the user selects the firmware action. The app enforces HTTPS, a bounded file size, an exact SHA-256 digest, and a model-specific filename before any upload. Upload is allowed only when the attached USB device still matches the profile. Never reuse another model's firmware or invent a digest.
 
+### HP LaserJet P1006 firmware
+
+The upstream OpenPrinting foo2zjs installation documentation identifies the P1006 firmware payload as `sihpP1006.dl` under the foo2xqx firmware set. This confirms the model-specific filename, but it does not by itself provide a verified, redistributable HTTPS binary with a known digest for this Android catalog.
+
+The P1006 profile therefore intentionally remains without a `firmware` asset and printing remains blocked until a trusted binary source is obtained and its exact size and SHA-256 are independently verified. Do not substitute `sihp1020.dl`, `sihpP1005.dl`, or a firmware file for another printer. The upstream project also notes that some vendor-supplied firmware packages need conversion to the downloadable `.dl` format; do not assume an arbitrary `.img` or `.acl` file can be sent directly.
+
+References:
+- https://github.com/OpenPrinting/foo2zjs/blob/main-fixes/INSTALL
+- https://github.com/OpenPrinting/foo2zjs/blob/main-fixes/INSTALL.osx
+
 ## Adding models
 
 1. Confirm the printer's USB VID/PID and exact model.
@@ -41,7 +51,7 @@ A new engine implementation still requires a reviewed app update. The app does n
 - HP LaserJet 1020: built-in identity and legacy print/firmware path retained as the regression baseline.
 - HP LaserJet P2035: catalog profile and foo2zjs `-z1` conversion route are present; physical printing has not been verified in this project.
 - HP LaserJet Pro P1102: catalog profile and foo2zjs `-z2` conversion route are present; physical printing has not been verified. Smart Install/virtual-CD interfaces may require additional USB mode handling.
-- HP LaserJet P1006: catalog identity and foo2xqx converter route are present, but no verified model-specific firmware/data package is published in the catalog. The print path therefore remains blocked by the app's firmware-readiness check.
+- HP LaserJet P1006: catalog identity and foo2xqx converter route are present. The upstream firmware filename is known (`sihpP1006.dl`), but no verified binary with exact digest and size bounds is published in the app catalog; printing remains blocked by the firmware-readiness check.
 - Canon, Samsung, and Brother: included in the product scope, but no exact model profile has yet been verified and published.
 - PCL and PostScript: recognized as format names, but deliberately not routable until their raster-to-language converters are shipped and tested.
 
