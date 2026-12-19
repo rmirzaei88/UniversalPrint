@@ -127,8 +127,10 @@ class UsbPrinterManager(context: Context) {
 
     /** Sends a completed ZjStream job to the HP 1020 bulk OUT endpoint. */
     fun sendZjStream(device: UsbDevice, file: File, onProgress: (Long) -> Unit): String {
-        if (device.vendorId != HP_VENDOR_ID || device.productId != HP_LASERJET_1020_PRODUCT_ID)
-            return "ارسال ZjStream فقط برای HP LaserJet 1020 مجاز است."
+        val profile = PrinterProfileCatalog.find(device)
+            ?: return "برای این پرینتر پروفایل تأییدشده‌ای وجود ندارد؛ ارسال متوقف شد."
+        if (profile.engine !in setOf(PrinterProfileCatalog.Engine.FOO2ZJS_HP1020, PrinterProfileCatalog.Engine.FOO2ZJS))
+            return "موتور ZjStream برای این مدل تأیید نشده است."
         if (!file.isFile || file.length() <= 0L)
             return "فایل ZjStream خالی یا نامعتبر است."
 
