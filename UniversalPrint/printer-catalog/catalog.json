@@ -1,5 +1,27 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 1,
-  "profiles": []
+  "catalogVersion": 2,
+  "profiles": [
+    {
+      "vendorId": 1008,
+      "productId": 15895,
+      "model": "HP LaserJet P1006",
+      "engine": "FOO2XQX",
+      "engineOption": "600dpi"
+    },
+    {
+      "vendorId": 1008,
+      "productId": 23831,
+      "model": "HP LaserJet P2035",
+      "engine": "FOO2ZJS",
+      "engineOption": "-z1"
+    },
+    {
+      "vendorId": 1008,
+      "productId": 42,
+      "model": "HP LaserJet Pro P1102",
+      "engine": "FOO2ZJS",
+      "engineOption": "-z2"
+    }
+  ]
 }
