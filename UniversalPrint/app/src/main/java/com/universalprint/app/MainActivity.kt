@@ -478,6 +478,9 @@ class MainActivity : Activity() {
             check(if (selectedLandscape) 1 else 2)
             setOnCheckedChangeListener { _, checkedId -> selectedLandscape = checkedId == 1 }
         }
+        var currentPage = 1
+        var renderRequest = 0
+        lateinit var renderPage: (Int) -> Unit
         val previous = Button(this).apply {
             text = "صفحه قبل"
             isAllCaps = false
@@ -498,9 +501,6 @@ class MainActivity : Activity() {
                 }
             }
         }
-        var currentPage = 1
-        var renderRequest = 0
-        lateinit var renderPage: (Int) -> Unit
         val cropPhoto = Button(this).apply {
             text = "برش عکس / انتخاب محدوده چاپ"
             isAllCaps = false
