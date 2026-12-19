@@ -33,6 +33,9 @@ The upstream OpenPrinting foo2zjs installation documentation identifies the P100
 The P1006 profile is therefore recognition-only (`UNSUPPORTED`) and remains without a `firmware` asset. Printing stays disabled until a trusted binary source is obtained and its exact size and SHA-256 are independently verified. Do not substitute `sihp1020.dl`, `sihpP1005.dl`, or a firmware file for another printer. The upstream project also notes that some vendor-supplied firmware packages need conversion to the downloadable `.dl` format; do not assume an arbitrary `.img` or `.acl` file can be sent directly.
 
 References:
+- Brother HL-1450 official specifications: https://support.brother.com/g/b/spec.aspx?c=us&lang=en&prod=hl1450_all
+- Brother guidance for HL-1450 non-Windows printing and PostScript/PCL emulations: https://support.brother.com/g/b/faqend.aspx?c=us&faqid=faq00000180_000&lang=en&prod=hl1450_all
+- OpenPrinting SpliX supported models and protocol scope: https://github.com/OpenPrinting/splix
 - https://github.com/OpenPrinting/foo2zjs/blob/main-fixes/INSTALL
 - https://github.com/OpenPrinting/foo2zjs/blob/main-fixes/INSTALL.osx
 
@@ -52,7 +55,9 @@ A new engine implementation still requires a reviewed app update. The app does n
 - HP LaserJet P2035: catalog profile and foo2zjs `-z1` conversion route are present; physical printing has not been verified in this project.
 - HP LaserJet Pro P1102: catalog profile and foo2zjs `-z2` conversion route are present; physical printing has not been verified. Smart Install/virtual-CD interfaces may require additional USB mode handling.
 - HP LaserJet P1006: catalog identity is present for recognition only (`UNSUPPORTED`). The upstream firmware filename is known (`sihpP1006.dl`), but no verified binary with exact digest and size bounds is published; no print route is enabled.
-- Canon, Samsung, and Brother: included in the product scope, but no exact model profile has yet been verified and published.
+- Brother HL-1450: catalog profile uses the shipped PostScript Level 2 encoder, based on Brother's official specification listing PostScript Level II emulation. The USB identity is already present in the catalog; confirm it against the attached device's IEEE-1284 ID before sending. Physical USB printing still requires a real-device test.
+- Canon LBP2900 (CAPT): recognition-only. CAPT is a proprietary host-driven protocol and is not interchangeable with PCL or PostScript.
+- Samsung ML-2160 (SPL): recognition-only for now. OpenPrinting SpliX lists ML-2160 as supported, but integrating its QPDL/SPL pipeline and dependencies into Android remains separate work; do not send PostScript/PCL data to it unless the device explicitly advertises those languages.
 - PCL5e and PostScript Level 2: raster converters are shipped and routes are enabled only when the exact language is explicitly advertised by IEEE-1284 or a reviewed catalog profile. These engines still require physical validation on each printer model. Generic PCL/PCLXL and ambiguous PS identifiers are not promoted to these formats.
 - PWG Raster and Apple Raster/URF: detected for diagnostics only; no raster-language encoder is currently shipped.
 
