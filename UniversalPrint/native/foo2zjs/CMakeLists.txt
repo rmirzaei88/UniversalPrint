@@ -13,7 +13,7 @@ add_library(foo2xqx SHARED
     jbig.c
     jbig_ar.c
 )
-target_include_directories(foo2xqx PRIVATE ../foo2xqx)
+target_include_directories(foo2xqx PRIVATE ../foo2xqx ../foo2zjs)
 target_compile_features(foo2zjs PRIVATE c_std_11)
 target_compile_features(foo2xqx PRIVATE c_std_11)
 target_compile_options(foo2zjs PRIVATE -O2 -Wall -Wno-unused-parameter)
