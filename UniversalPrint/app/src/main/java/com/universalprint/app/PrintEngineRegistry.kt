@@ -52,7 +52,10 @@ object PrintEngineRegistry {
             setOf(PrintDataFormat.XQX), true),
         PrintEngineDescriptor(PrinterProfileCatalog.Engine.PCL5E,
             setOf(PrintDataFormat.PDF, PrintDataFormat.IMAGE), PrintDataFormat.PCL5E,
-            setOf(PrintDataFormat.PCL5E), true)
+            setOf(PrintDataFormat.PCL5E), true),
+        PrintEngineDescriptor(PrinterProfileCatalog.Engine.POSTSCRIPT,
+            setOf(PrintDataFormat.PDF, PrintDataFormat.IMAGE), PrintDataFormat.POSTSCRIPT,
+            setOf(PrintDataFormat.POSTSCRIPT), true)
     )
 
     fun find(id: PrinterProfileCatalog.Engine): PrintEngineDescriptor? =
