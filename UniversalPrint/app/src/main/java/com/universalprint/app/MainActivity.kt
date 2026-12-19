@@ -825,8 +825,8 @@ class MainActivity : Activity() {
             status.text = "مجوز USB برای چاپگر صادر نشده است."
             return
         }
-        if (profile.engine == PrinterProfileCatalog.Engine.FOO2ZJS_HP1020 && !firmwareTransferredThisSession) {
-            status.text = "ابتدا Firmware رسمی sihp1020.dl را پس از روشن‌کردن چاپگر ارسال کنید."
+        if (profile.engine in setOf(PrinterProfileCatalog.Engine.FOO2ZJS_HP1020, PrinterProfileCatalog.Engine.FOO2XQX) && !firmwareTransferredThisSession) {
+            status.text = if (profile.engine == PrinterProfileCatalog.Engine.FOO2XQX) "ابتدا Firmware مخصوص P1006 را از مسیر Firmware همین پرینتر دریافت و ارسال کنید؛ تا آن زمان چاپ متوقف است." else "ابتدا Firmware رسمی sihp1020.dl را پس از روشن‌کردن چاپگر ارسال کنید."
             return
         }
         if (pages.isEmpty()) {
