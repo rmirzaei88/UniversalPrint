@@ -49,6 +49,8 @@ class MainActivity : Activity() {
     private var selectedDevice: UsbDevice? = null
     private var firmwareTransferredThisSession = false
     private var firmwareUploadInProgress = false
+    private val catalogLookupInProgress = mutableSetOf<Int>()
+    private val catalogLookupCompleted = mutableSetOf<Int>()
     private val savedFirmwareFile: File by lazy { File(filesDir, "firmware/sihp1020.dl") }
     private val permissionAction by lazy { "$packageName.USB_PERMISSION" }
 
@@ -213,17 +215,45 @@ class MainActivity : Activity() {
     private fun showDevice(device: UsbDevice) {
         if (selectedDevice?.deviceId != device.deviceId) firmwareTransferredThisSession = false
         selectedDevice = device
-        val hp = device.vendorId == UsbPrinterManager.HP_VENDOR_ID &&
-            device.productId == UsbPrinterManager.HP_LASERJET_1020_PRODUCT_ID
+        val profile = PrinterProfileCatalog.find(device)
+        val hp = profile?.engine == PrinterProfileCatalog.Engine.FOO2ZJS_HP1020
+        val printerClass = PrinterProfileCatalog.hasPrinterClass(device)
         val endpoints = usb.inspect(device)
         status.text = buildString {
-            append("دستگاه شناسایی شد: ${device.productName ?: "USB Printer"}\n")
+            append("دستگاه شناسایی شد: \${device.productName ?: "USB Printer"}\n")
             append("USB ID: %04X:%04X\n".format(device.vendorId, device.productId))
-            append(if (hp) "مدل هدف: HP LaserJet 1020\n" else "مدل درایور هنوز مشخص نیست\n")
-            append("تعداد رابط‌ها: ${device.interfaceCount}\nنقاط اتصال (Endpoint): ${endpoints.size}\n")
-            append(endpoints.joinToString("\n") { "IF ${it.interfaceId} / ${it.direction} / ${it.type} / آدرس ${it.endpointAddress}" })
+            if (profile != null) {
+                append("مدل: \${profile.model}\n")
+                append("پروفایل: \${PrinterProfileCatalog.engineLabel(profile.engine)}\n")
+                append(if (profile.engine == PrinterProfileCatalog.Engine.FOO2ZJS_HP1020)
+                    "درایور مستقیم USB آماده است.\n"
+                    else "پروفایل شناسایی شد؛ اتصال موتور چاپ این مدل هنوز باید تکمیل و آزمایش شود.\n")
+            } else {
+                append(if (printerClass) "چاپگر USB شناسایی شد؛ درایور مدل هنوز در کاتالوگ تأیید نشده است.\n"
+                    else "مدل چاپگر در کاتالوگ شناسایی نشد.\n")
+            }
+            append("تعداد رابط‌ها: \${device.interfaceCount}\nنقاط اتصال (Endpoint): \${endpoints.size}\n")
+            append(endpoints.joinToString("\n") { "IF \${it.interfaceId} / \${it.direction} / \${it.type} / آدرس \${it.endpointAddress}" })
         }
         if (hp && usb.hasPermission(device)) maybeAutoUploadFirmware(device)
+        if (profile == null && printerClass &&
+            device.deviceId !in catalogLookupInProgress && device.deviceId !in catalogLookupCompleted) {
+            catalogLookupInProgress.add(device.deviceId)
+            status.text = status.text.toString() + "\nدر حال بررسی کاتالوگ آنلاین مدل و درایور..."
+            worker.execute {
+                PrinterProfileCatalog.refreshFromNetwork()
+                runOnUiThread {
+                    catalogLookupInProgress.remove(device.deviceId)
+                    catalogLookupCompleted.add(device.deviceId)
+                    if (selectedDevice?.deviceId == device.deviceId) {
+                        val refreshed = PrinterProfileCatalog.find(device)
+                        if (refreshed != null) showDevice(device)
+                        else status.text = status.text.toString() +
+                            "\nبرای این شناسه هنوز پروفایل و موتور چاپ تأییدشده‌ای در کاتالوگ موجود نیست."
+                    }
+                }
+            }
+        }
     }
 
     private fun testUsbAccess() {
