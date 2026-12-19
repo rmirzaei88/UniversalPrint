@@ -47,13 +47,40 @@ class UsbPrinterManager(context: Context) {
         val hasPrinterClass = (0 until device.interfaceCount).any {
             device.getInterface(it).interfaceClass == USB_CLASS_PRINTER
         }
-        if (outCount == 0 || (!hp && !hasPrinterClass)) return@mapNotNull null
+        // Some USB printers expose vendor-specific (0xFF) interfaces rather
+        // than the standard Printer class. Include these as discovery candidates
+        // for catalog lookup; do not send data until a reviewed profile exists.
+        val hasVendorBulkOut = (0 until device.interfaceCount).any { i ->
+            val intf = device.getInterface(i)
+            intf.interfaceClass == USB_CLASS_VENDOR_SPECIFIC &&
+                (0 until intf.endpointCount).any { e ->
+                    val ep = intf.getEndpoint(e)
+                    ep.type == UsbConstants.USB_ENDPOINT_XFER_BULK &&
+                        ep.direction == UsbConstants.USB_DIR_OUT
+                }
+        }
+        if (outCount == 0 || (!hp && !hasPrinterClass && !hasVendorBulkOut)) return@mapNotNull null
         val name = device.productName?.takeIf { it.isNotBlank() }
             ?: "USB device (%04X:%04X)".format(device.vendorId, device.productId)
         PrinterInfo(device, name, hp, outCount)
     }
 
     fun hasPermission(device: UsbDevice): Boolean = usbManager.hasPermission(device)
+
+    fun isPotentialPrinter(device: UsbDevice): Boolean {
+        if ((0 until device.interfaceCount).any {
+                device.getInterface(it).interfaceClass == USB_CLASS_PRINTER
+            }) return true
+        return (0 until device.interfaceCount).any { i ->
+            val intf = device.getInterface(i)
+            intf.interfaceClass == USB_CLASS_VENDOR_SPECIFIC &&
+                (0 until intf.endpointCount).any { e ->
+                    val ep = intf.getEndpoint(e)
+                    ep.type == UsbConstants.USB_ENDPOINT_XFER_BULK &&
+                        ep.direction == UsbConstants.USB_DIR_OUT
+                }
+        }
+    }
 
     fun open(device: UsbDevice): UsbDeviceConnection? {
         if (!hasPermission(device)) return null
@@ -244,6 +271,7 @@ class UsbPrinterManager(context: Context) {
         const val HP_VENDOR_ID = 0x03F0
         const val HP_LASERJET_1020_PRODUCT_ID = 0x2B17
         private const val USB_CLASS_PRINTER = 7
+        private const val USB_CLASS_VENDOR_SPECIFIC = 0xFF
         private const val MAX_FIRMWARE_BYTES = 8L * 1024L * 1024L
     }
 }
