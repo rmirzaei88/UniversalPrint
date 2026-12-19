@@ -47,6 +47,7 @@ class MainActivity : Activity() {
     private var rasterSummary: String? = null
     private val worker = Executors.newSingleThreadExecutor()
     private var selectedDevice: UsbDevice? = null
+    private var selectedDeviceId: UsbPrinterDeviceIdReader.DeviceId? = null
     private var firmwareTransferredThisSession = false
     private var firmwareUploadInProgress = false
     private val catalogLookupInProgress = mutableSetOf<Int>()
@@ -217,6 +218,7 @@ class MainActivity : Activity() {
     private fun showDevice(device: UsbDevice) {
         if (selectedDevice?.deviceId != device.deviceId) firmwareTransferredThisSession = false
         selectedDevice = device
+        selectedDeviceId = null
         val profile = PrinterProfileCatalog.find(device)
         val hp = profile?.engine == PrinterProfileCatalog.Engine.FOO2ZJS_HP1020
         val printerClass = PrinterProfileCatalog.hasPrinterClass(device)
@@ -258,8 +260,14 @@ class MainActivity : Activity() {
                                 add("زبان‌های اعلام‌شده: ${deviceId.commandSets.joinToString(", ")}")
                             deviceId.description?.let { add("توضیحات دستگاه: $it") }
                         }
+                        selectedDeviceId = deviceId
                         if (details.isNotEmpty())
                             status.text = status.text.toString() + "\n\n" + details.joinToString("\n")
+                        if (PrinterCapabilityDetector.supportsPcl5e(deviceId.commandSets) &&
+                            PrinterProfileCatalog.find(device) == null) {
+                            status.text = status.text.toString() +
+                                "\n\nزبان PCL5e توسط خود پرینتر اعلام شد؛ موتور عمومی PCL5e آماده استفاده است."
+                        }
                     }
                 }
             }
@@ -860,8 +868,10 @@ class MainActivity : Activity() {
             return
         }
         val profile = PrinterProfileCatalog.find(device)
+            ?: selectedDeviceId?.takeIf { selectedDevice?.deviceId == device.deviceId }
+                ?.let { PrinterProfileCatalog.fromDeviceId(device, it) }
         if (profile == null || !PrintEngineRegistry.canPrint(profile)) {
-            status.text = "موتور چاپ تأییدشده برای این مدل موجود نیست."
+            status.text = "موتور چاپ تأییدشده برای این مدل موجود نیست؛ زبان چاپ سازگار از طریق IEEE-1284 اعلام نشده است."
             return
         }
         val descriptor = PrintEngineRegistry.find(profile.engine)
@@ -924,7 +934,7 @@ class MainActivity : Activity() {
                         else -> engine.convertPbmToZj(page.file, printData, page.width, page.height, if (profile.engine == PrinterProfileCatalog.Engine.FOO2ZJS_HP1020) "-z1" else profile.engineOption)
                     }
                     runOnUiThread { status.text = "صفحه $sourcePageNumber: در حال ارسال به پرینتر..." }
-                    val sent = usb.sendPrintData(device, printData) { bytes ->
+                    val sent = usb.sendPrintData(device, profile, printData) { bytes ->
                         runOnUiThread { status.text = "صفحه $sourcePageNumber: $bytes بایت ارسال شد..." }
                     }
                     report.append("صفحه $sourcePageNumber: $sent\n")
