@@ -154,6 +154,13 @@ class UsbPrinterManager(context: Context) {
             if (read != 4 || !header.contentEquals(byteArrayOf(0x2c, 0x58, 0x51, 0x58)))
                 return "سرآیند XQX با خروجی موتور انتخاب‌شده مطابقت ندارد؛ ارسال USB متوقف شد."
         }
+        if (descriptor.emittedFormat == PrintDataFormat.POSTSCRIPT) {
+            val header = ByteArray(11)
+            val read = FileInputStream(file).use { it.read(header) }
+            val signature = "%!PS-Adobe".toByteArray(Charsets.US_ASCII)
+            if (read < signature.size || !header.copyOf(signature.size).contentEquals(signature))
+                return "سرآیند PostScript با خروجی موتور انتخاب‌شده مطابقت ندارد؛ ارسال USB متوقف شد."
+        }
 
         val connection = open(device) ?: return "بازکردن USB ناموفق بود؛ مجوز اتصال را بررسی کنید."
         try {
