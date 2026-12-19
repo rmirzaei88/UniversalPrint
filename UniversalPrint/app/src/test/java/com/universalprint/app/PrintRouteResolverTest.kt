@@ -24,7 +24,6 @@ class PrintRouteResolverTest {
         assertEquals(PrintDataFormat.PCL5E,
             PrintEngineRegistry.find(PrinterProfileCatalog.Engine.PCL5E)?.emittedFormat)
         assertNull(PrintEngineRegistry.find(PrinterProfileCatalog.Engine.POSTSCRIPT))
-        assertNull(PrintRouteResolver.resolve(request("HP", setOf(PrintDataFormat.PCL5E))))
         val route = PrintRouteResolver.resolve(request("HP", setOf(PrintDataFormat.PCL5E)))
         assertEquals(PrinterProfileCatalog.Engine.PCL5E, route?.engine)
         assertEquals(PrintDataFormat.PCL5E, route?.outputFormat)
