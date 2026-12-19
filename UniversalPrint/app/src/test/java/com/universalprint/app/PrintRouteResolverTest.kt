@@ -20,17 +20,11 @@ class PrintRouteResolverTest {
     )
 
     @Test
-    fun sameVerifiedLanguageUsesSameEngineAcrossManufacturers() {
-        val formats = setOf(PrintDataFormat.PCL)
-        val hp = PrintRouteResolver.resolve(request("HP", formats))
-        val canon = PrintRouteResolver.resolve(request("Canon", formats))
-        val samsung = PrintRouteResolver.resolve(request("Samsung", formats))
-        val brother = PrintRouteResolver.resolve(request("Brother", formats))
-
-        assertEquals(PrinterProfileCatalog.Engine.PCL, hp?.engine)
-        assertEquals(hp?.engine, canon?.engine)
-        assertEquals(hp?.engine, samsung?.engine)
-        assertEquals(hp?.engine, brother?.engine)
+    fun doesNotAdvertisePclOrPostscriptBeforeConvertersAreShipped() {
+        assertNull(PrintEngineRegistry.find(PrinterProfileCatalog.Engine.PCL))
+        assertNull(PrintEngineRegistry.find(PrinterProfileCatalog.Engine.POSTSCRIPT))
+        assertNull(PrintRouteResolver.resolve(request("HP", setOf(PrintDataFormat.PCL))))
+        assertNull(PrintRouteResolver.resolve(request("Canon", setOf(PrintDataFormat.POSTSCRIPT))))
     }
 
     @Test
@@ -43,7 +37,7 @@ class PrintRouteResolverTest {
     }
 
     @Test
-    fun acceptsSuccessfulUsbTransferForEveryEngineFormat() {
+    fun acceptsSuccessfulUsbTransferForEveryImplementedEngineFormat() {
         assertEquals(true, PrintTransferStatus.isSuccessful("داده XQX به طول 120 بایت از USB ارسال شد"))
         assertEquals(true, PrintTransferStatus.isSuccessful("داده ZJSTREAM به طول 120 بایت از USB ارسال شد"))
         assertEquals(false, PrintTransferStatus.isSuccessful("ارسال داده چاپ پس از 0 بایت متوقف شد"))
@@ -58,7 +52,7 @@ class PrintRouteResolverTest {
     @Test
     fun doesNotSelectUsbEngineWithoutBulkOut() {
         assertNull(PrintRouteResolver.resolve(
-            request("Canon", setOf(PrintDataFormat.PCL), usb = false)
+            request("Canon", setOf(PrintDataFormat.XQX), usb = false)
         ))
     }
 }
