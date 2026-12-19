@@ -1,7 +1,7 @@
 package com.universalprint.app
 
 /** Manufacturer-neutral print routing primitives. Vendor identity is separate from print language. */
-enum class PrintDataFormat { PDF, IMAGE, RASTER, XQX, ZJSTREAM, PCL5E, POSTSCRIPT, PWG_RASTER, APPLE_RASTER }
+enum class PrintDataFormat { PDF, IMAGE, RASTER, XQX, ZJSTREAM, PCL5E, POSTSCRIPT, PWG_RASTER, APPLE_RASTER, QPDL }
 
 data class PrinterIdentity(
     val vendorId: Int, val productId: Int,
