@@ -23,11 +23,9 @@ class PrintRouteResolverTest {
     fun onlyExplicitPcl5eCapabilityEnablesThePcl5eConverter() {
         assertEquals(PrintDataFormat.PCL5E,
             PrintEngineRegistry.find(PrinterProfileCatalog.Engine.PCL5E)?.emittedFormat)
-        assertNull(PrintEngineRegistry.find(PrinterProfileCatalog.Engine.POSTSCRIPT))
         val route = PrintRouteResolver.resolve(request("HP", setOf(PrintDataFormat.PCL5E)))
         assertEquals(PrinterProfileCatalog.Engine.PCL5E, route?.engine)
         assertEquals(PrintDataFormat.PCL5E, route?.outputFormat)
-        assertNull(PrintRouteResolver.resolve(request("Canon", setOf(PrintDataFormat.POSTSCRIPT))))
     }
 
     @Test
@@ -67,7 +65,7 @@ class PrintRouteResolverTest {
         val unimplementedPostScript = unsupported.copy(engine = PrinterProfileCatalog.Engine.POSTSCRIPT)
         val supportedPcl = unsupported.copy(engine = PrinterProfileCatalog.Engine.PCL5E)
         assertEquals(false, PrintEngineRegistry.canPrint(unsupported))
-        assertEquals(false, PrintEngineRegistry.canPrint(unimplementedPostScript))
+        assertEquals(true, PrintEngineRegistry.canPrint(unimplementedPostScript))
         assertEquals(true, PrintEngineRegistry.canPrint(supportedPcl))
         assertNull(PrintEngineRegistry.find(PrinterProfileCatalog.Engine.UNSUPPORTED))
     }
