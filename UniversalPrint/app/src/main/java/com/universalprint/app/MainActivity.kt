@@ -860,12 +860,7 @@ class MainActivity : Activity() {
             return
         }
         val profile = PrinterProfileCatalog.find(device)
-        if (profile == null || profile.engine !in setOf(
-                PrinterProfileCatalog.Engine.FOO2ZJS_HP1020,
-                PrinterProfileCatalog.Engine.FOO2ZJS,
-                PrinterProfileCatalog.Engine.FOO2XQX,
-                PrinterProfileCatalog.Engine.PCL5E
-            )) {
+        if (profile == null || !PrintEngineRegistry.canPrint(profile)) {
             status.text = "موتور چاپ تأییدشده برای این مدل موجود نیست."
             return
         }
