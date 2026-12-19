@@ -23,7 +23,7 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
     data class PageRaster(val file: File, val width: Int, val height: Int, val bytes: Long)
     data class Result(val pages: List<PageRaster>, val dpi: Int)
 
-    fun rasterize(uri: Uri, dpi: Int = 600, firstPage: Int = 1, lastPage: Int = Int.MAX_VALUE): Result {
+    fun rasterize(uri: Uri, dpi: Int = 600, firstPage: Int = 1, lastPage: Int = Int.MAX_VALUE, forceLandscape: Boolean = false): Result {
         require(dpi in 150..600) { "DPI پشتیبانی نمی‌شود." }
         val descriptor = resolver.openFileDescriptor(uri, "r")
             ?: throw IllegalArgumentException("باز کردن PDF ناموفق بود.")
@@ -36,7 +36,7 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
                 val results = mutableListOf<PageRaster>()
                 for (pageNumber in firstPage..endPage) {
                     renderer.openPage(pageNumber - 1).use { page ->
-                        val landscape = page.width > page.height
+                        val landscape = forceLandscape
                         val width = if (landscape) A4_LONG(dpi) else A4_SHORT(dpi)
                         val height = if (landscape) A4_SHORT(dpi) else A4_LONG(dpi)
                         val file = File(outputDir, "page-$pageNumber.pbm")
@@ -52,7 +52,7 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
     }
 
     /** Decodes a photo safely and places it, without cropping, on a white A4 page. */
-    fun rasterizeImage(uri: Uri, dpi: Int = 600): Result {
+    fun rasterizeImage(uri: Uri, dpi: Int = 600, forceLandscape: Boolean = false): Result {
         require(dpi in 150..600) { "DPI پشتیبانی نمی‌شود." }
         // Some Android document/photo providers expose a short-lived stream. Copy once
         // to app cache, then decode the same stable local file for both bounds and pixels.
@@ -89,7 +89,7 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
                     .also { decodedImage.recycle() }
             }
             try {
-            val landscape = image.width > image.height
+            val landscape = forceLandscape
             val width = if (landscape) A4_LONG(dpi) else A4_SHORT(dpi)
             val height = if (landscape) A4_SHORT(dpi) else A4_LONG(dpi)
             require(width.toLong() * height.toLong() <= MAX_PIXELS) { "ابعاد صفحه بیش از حد بزرگ است." }
