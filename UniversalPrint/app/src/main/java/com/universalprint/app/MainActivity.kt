@@ -221,7 +221,11 @@ class MainActivity : Activity() {
         status.text = buildString {
             append("دستگاه شناسایی شد: ${device.productName ?: "USB Printer"}\n")
             append("USB ID: %04X:%04X\n".format(device.vendorId, device.productId))
-            append(when {\n                hp -> "مدل شناسایی‌شده: HP LaserJet 1020 (درایور فعلی)\\n"\n                hpP1006 -> "مدل شناسایی‌شده: HP LaserJet P1006\\nوضعیت: شناسایی USB موفق؛ موتور چاپ foo2xqx هنوز ادغام نشده و چاپ مستقیم فعلاً پشتیبانی نمی‌شود.\\n"\n                else -> "مدل درایور هنوز مشخص نیست\\n"\n            })
+            append(when {
+                hp -> "مدل شناسایی‌شده: HP LaserJet 1020 (درایور فعلی)\n"
+                hpP1006 -> "مدل شناسایی‌شده: HP LaserJet P1006\nوضعیت: شناسایی USB موفق؛ موتور چاپ foo2xqx هنوز ادغام نشده و چاپ مستقیم فعلاً پشتیبانی نمی‌شود.\n"
+                else -> "مدل درایور هنوز مشخص نیست\n"
+            })
             append("تعداد رابط‌ها: ${device.interfaceCount}\nنقاط اتصال (Endpoint): ${endpoints.size}\n")
             append(endpoints.joinToString("\n") { "IF ${it.interfaceId} / ${it.direction} / ${it.type} / آدرس ${it.endpointAddress}" })
         }
