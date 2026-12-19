@@ -47,4 +47,12 @@ class PrinterCapabilityDetectorTest {
         assertFalse(formats.contains(PrintDataFormat.PCL5E))
     }
 
+    @Test
+    fun explicitQpdlIsRecognizedButNotGuessedFromGenericSpl() {
+        val qpdl = PrinterCapabilityDetector.formatsFromCommandSets(listOf("QPDL"))
+        assertTrue(qpdl.contains(PrintDataFormat.QPDL))
+        val ambiguous = PrinterCapabilityDetector.formatsFromCommandSets(listOf("SPL", "SPL2"))
+        assertFalse(ambiguous.contains(PrintDataFormat.QPDL))
+    }
+
 }
