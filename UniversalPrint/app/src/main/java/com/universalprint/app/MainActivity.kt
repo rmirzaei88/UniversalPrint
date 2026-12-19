@@ -37,12 +37,16 @@ import java.net.HttpURLConnection
 import java.net.URL
 import android.util.Base64
 import org.json.JSONObject
+import androidx.exifinterface.media.ExifInterface
+import android.graphics.Matrix
+import android.graphics.RectF
 
 class MainActivity : Activity() {
     private lateinit var usb: UsbPrinterManager
     private lateinit var status: TextView
     private var selectedPdf: Uri? = null
     private var selectedImage = false
+    private var selectedImageCrop: RectF? = null
     private var selectedFirmware: Uri? = null
     private var rasterSummary: String? = null
     private val worker = Executors.newSingleThreadExecutor()
@@ -357,12 +361,62 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun decodeOrientedImage(uri: Uri, sampleSize: Int = 1): Bitmap {
+        val decoded = contentResolver.openInputStream(uri)?.use { input ->
+            BitmapFactory.decodeStream(input, null, BitmapFactory.Options().apply {
+                inSampleSize = sampleSize
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            })
+        } ?: throw IOException("خواندن عکس ناموفق بود")
+        val orientation = contentResolver.openInputStream(uri)?.use { ExifInterface(it).getAttributeInt(
+            ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL
+        ) } ?: ExifInterface.ORIENTATION_NORMAL
+        val matrix = Matrix()
+        when (orientation) {
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1f, 1f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> matrix.setRotate(180f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.setScale(1f, -1f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> { matrix.setRotate(90f); matrix.postScale(-1f, 1f) }
+            ExifInterface.ORIENTATION_ROTATE_90 -> matrix.setRotate(90f)
+            ExifInterface.ORIENTATION_TRANSVERSE -> { matrix.setRotate(-90f); matrix.postScale(-1f, 1f) }
+            ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(-90f)
+        }
+        return if (orientation == ExifInterface.ORIENTATION_NORMAL || orientation == ExifInterface.ORIENTATION_UNDEFINED) decoded
+            else Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true).also { decoded.recycle() }
+    }
+
+    private fun showImageCropEditor(uri: Uri, onConfirmed: (RectF) -> Unit) {
+        worker.execute {
+            val bitmap = try { decodeOrientedImage(uri, 2) } catch (e: Exception) {
+                runOnUiThread { status.text = "بازکردن ابزار برش ناموفق بود: ${e.message ?: "خطای نامشخص"}" }
+                return@execute
+            }
+            runOnUiThread {
+                val cropView = CropSelectionView(this, bitmap)
+                val dialog = android.app.AlertDialog.Builder(this)
+                    .setTitle("ناحیه دلخواه عکس را انتخاب کنید")
+                    .setView(cropView)
+                    .setNegativeButton("انصراف") { _, _ -> bitmap.recycle() }
+                    .setPositiveButton("تأیید برش") { _, _ ->
+                        onConfirmed(cropView.getNormalizedCrop())
+                        bitmap.recycle()
+                    }
+                    .create()
+                dialog.setOnDismissListener { if (!bitmap.isRecycled) bitmap.recycle() }
+                dialog.show()
+                dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.94f).toInt(),
+                    (resources.displayMetrics.heightPixels * 0.78f).toInt())
+            }
+        }
+    }
+
     private fun detectInitialLandscape(uri: Uri): Boolean {
         return try {
             if (selectedImage) {
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-                bounds.outWidth > bounds.outHeight
+                val bitmap = decodeOrientedImage(uri, 8)
+                val landscape = bitmap.width > bitmap.height
+                bitmap.recycle()
+                landscape
             } else {
                 contentResolver.openFileDescriptor(uri, "r")?.use { descriptor ->
                     PdfRenderer(descriptor).use { renderer ->
@@ -422,10 +476,6 @@ class MainActivity : Activity() {
             check(if (selectedLandscape) 1 else 2)
             setOnCheckedChangeListener { _, checkedId -> selectedLandscape = checkedId == 1 }
         }
-        var currentPage = 1
-        var renderRequest = 0
-        lateinit var renderPage: (Int) -> Unit
-
         val previous = Button(this).apply {
             text = "صفحه قبل"
             isAllCaps = false
@@ -442,6 +492,20 @@ class MainActivity : Activity() {
             setOnClickListener {
                 if (currentPage < pageCount) {
                     currentPage++
+                    renderPage(currentPage)
+                }
+            }
+        }
+        var currentPage = 1
+        var renderRequest = 0
+        lateinit var renderPage: (Int) -> Unit
+        val cropPhoto = Button(this).apply {
+            text = "برش عکس / انتخاب محدوده چاپ"
+            isAllCaps = false
+            visibility = if (selectedImage) android.view.View.VISIBLE else android.view.View.GONE
+            setOnClickListener {
+                showImageCropEditor(uri) { crop ->
+                    selectedImageCrop = crop
                     renderPage(currentPage)
                 }
             }
@@ -500,6 +564,7 @@ class MainActivity : Activity() {
             addView(pageLabel, LinearLayout.LayoutParams(-1, dp(30)))
             addView(orientationChoice, LinearLayout.LayoutParams(-1, dp(44)))
             addView(image, LinearLayout.LayoutParams(-1, 0, 1f))
+            addView(cropPhoto, LinearLayout.LayoutParams(-1, dp(44)))
             addView(pageNavigation, LinearLayout.LayoutParams(-1, dp(48)))
             addView(selectCurrent, LinearLayout.LayoutParams(-1, dp(42)))
             addView(selectionActions, LinearLayout.LayoutParams(-1, dp(46)))
@@ -536,12 +601,15 @@ class MainActivity : Activity() {
                 var bitmap: Bitmap? = null
                 try {
                     if (selectedImage) {
-                        val opts = BitmapFactory.Options().apply {
-                            inSampleSize = 2
-                            inPreferredConfig = Bitmap.Config.ARGB_8888
-                        }
-                        bitmap = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
-                            ?: throw IOException("خواندن عکس ناموفق بود")
+                        val source = decodeOrientedImage(uri, 2)
+                        val crop = selectedImageCrop
+                        bitmap = if (crop != null) {
+                            val left = (crop.left.coerceIn(0f, 1f) * source.width).toInt().coerceIn(0, source.width - 1)
+                            val top = (crop.top.coerceIn(0f, 1f) * source.height).toInt().coerceIn(0, source.height - 1)
+                            val right = (crop.right.coerceIn(0f, 1f) * source.width).toInt().coerceIn(left + 1, source.width)
+                            val bottom = (crop.bottom.coerceIn(0f, 1f) * source.height).toInt().coerceIn(top + 1, source.height)
+                            Bitmap.createBitmap(source, left, top, right - left, bottom - top).also { source.recycle() }
+                        } else source
                     } else {
                         val fd = contentResolver.openFileDescriptor(uri, "r")
                             ?: throw IOException("باز کردن PDF ناموفق بود")
@@ -974,7 +1042,7 @@ class MainActivity : Activity() {
                 val jobDir = File(cacheDir, "usb-print-jobs").apply { mkdirs() }
                 val report = StringBuilder("تعداد صفحات درخواستی: ${pages.size}\n")
                 for (sourcePageNumber in pages) {
-                    val raster = if (selectedImage) rasterizer.rasterizeImage(uri, 600, forceLandscape)
+                    val raster = if (selectedImage) rasterizer.rasterizeImage(uri, 600, forceLandscape, selectedImageCrop)
                         else rasterizer.rasterize(uri, 600, sourcePageNumber, sourcePageNumber, forceLandscape)
                     val page = raster.pages.firstOrNull()
                         ?: throw IOException("رندر صفحه $sourcePageNumber خروجی نداشت.")
@@ -1080,6 +1148,7 @@ class MainActivity : Activity() {
             } else if (requestCode == REQUEST_PDF || requestCode == REQUEST_IMAGE) {
                 selectedPdf = uri
                 selectedImage = requestCode == REQUEST_IMAGE
+                selectedImageCrop = null
                 rasterSummary = null
                 val kind = if (selectedImage) "تصویر" else "PDF"
                 status.text = "$kind انتخاب شد: ${queryDisplayName(uri) ?: uri.lastPathSegment}\nصفحه روی کاغذ A4 و بدون برش تنظیم می‌شود."
