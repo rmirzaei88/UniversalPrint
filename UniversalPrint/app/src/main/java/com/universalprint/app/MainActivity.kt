@@ -1003,7 +1003,7 @@ class MainActivity : Activity() {
             status.text = "بازه صفحات معتبر نیست."
             return
         }
-        printHp1020UsbPages((firstPage..minOf(lastPage, pageCount)).toList())
+        printUsbPages((firstPage..minOf(lastPage, pageCount)).toList())
     }
 
     private fun printUsbPages(pages: List<Int>, forceLandscape: Boolean? = null) {
