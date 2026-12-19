@@ -52,6 +52,7 @@ class MainActivity : Activity() {
     private val catalogLookupInProgress = mutableSetOf<Int>()
     private val firmwareDownloadInProgress = mutableSetOf<String>()
     private val firmwareDownloaded = mutableSetOf<String>()
+    private val firmwareTransferredProfiles = mutableSetOf<String>()
     private val savedFirmwareFile: File by lazy { File(filesDir, "firmware/sihp1020.dl") }
     private val permissionAction by lazy { "$packageName.USB_PERMISSION" }
 
@@ -114,7 +115,7 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(-1, dp(50)))
         header.addView(TextView(this).apply { text = "UNIVERSAL PRINT"; textSize = 13f; letterSpacing = 0.18f; gravity = Gravity.CENTER; setTextColor(android.graphics.Color.rgb(175, 218, 241)) })
         header.addView(TextView(this).apply { text = "چاپ مستقیم از گوشی"; textSize = 22f; gravity = Gravity.CENTER; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(android.graphics.Color.WHITE); setPadding(0, dp(7), 0, dp(4)) })
-        header.addView(TextView(this).apply { text = "نسخه 0.15.2  •  چاپ PDF و عکس"; textSize = 12f; gravity = Gravity.CENTER; setTextColor(android.graphics.Color.rgb(221, 235, 246)) })
+        header.addView(TextView(this).apply { text = "نسخه 0.17.0  •  چاپ PDF و عکس"; textSize = 12f; gravity = Gravity.CENTER; setTextColor(android.graphics.Color.rgb(221, 235, 246)) })
         page.addView(header, LinearLayout.LayoutParams(-1, -2))
         val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(14)); background = rounded(android.graphics.Color.WHITE, 20, android.graphics.Color.rgb(226, 233, 241)) }
         card.addView(TextView(this).apply { text = "وضعیت دستگاه"; textSize = 15f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(android.graphics.Color.rgb(37, 54, 75)) })
@@ -662,9 +663,9 @@ class MainActivity : Activity() {
                 val firmwareFile = PrinterProfileCatalog.downloadFirmware(profile, File(filesDir, "firmware/$key"))
                 val transfer = if (selectedDevice?.deviceId == device.deviceId && usb.hasPermission(device)) {
                     usb.uploadProfileFirmware(device, profile, firmwareFile) { sent ->
-                        runOnUiThread { status.text = "در حال ارسال Firmware: $sent بایت" }
+                        runOnUiThread { status.text = "در حال ارسال بسته داده مخصوص ${profile.model}: $sent بایت" }
                     }
-                } else "Firmware دانلود و تأیید شد؛ برای ارسال، مجوز USB لازم است."
+                } else "بسته Firmware دانلود و SHA-256 آن تأیید شد؛ برای ارسال، مجوز USB لازم است."
                 firmwareFile to transfer
             }
             runOnUiThread {
@@ -672,7 +673,10 @@ class MainActivity : Activity() {
                 if (result.isSuccess) {
                     firmwareDownloaded.add(key)
                     val transfer = result.getOrNull()!!.second
-                    status.text = "Firmware مخصوص ${profile.model} دانلود و SHA-256 آن تأیید شد.\n$transfer"
+                    if (transfer.startsWith("ارسال Firmware تأییدشده به پایان رسید:")) {
+                        firmwareTransferredProfiles.add(key)
+                    }
+                    status.text = "بسته مخصوص ${profile.model} دریافت و اعتبارسنجی شد.\n$transfer"
                 } else {
                     status.text = "دریافت Firmware ناموفق بود: ${result.exceptionOrNull()?.message ?: "خطای نامشخص"}"
                 }
@@ -754,10 +758,33 @@ class MainActivity : Activity() {
     private fun uploadFirmware() {
         val device = selectedDevice
         if (device == null) { status.text = "ابتدا پرینتر را شناسایی کن."; return }
-        if (!savedFirmwareFile.isFile) { status.text = "Firmware هنوز وارد برنامه نشده؛ فایل sihp1020.dl را فقط یک‌بار وارد کن."; chooseFirmware(); return }
-        if (device.vendorId != UsbPrinterManager.HP_VENDOR_ID || device.productId != UsbPrinterManager.HP_LASERJET_1020_PRODUCT_ID) { status.text = "این دستگاه HP LaserJet 1020 نیست؛ ارسال متوقف شد."; return }
         if (!usb.hasPermission(device)) { status.text = "ابتدا مجوز USB را صادر کن."; return }
-        transferSavedFirmware(device, false)
+        val profile = PrinterProfileCatalog.find(device)
+        if (profile == null) { status.text = "برای این پرینتر پروفایل معتبر وجود ندارد؛ ارسال بسته متوقف شد."; return }
+        if (profile.engine == PrinterProfileCatalog.Engine.FOO2ZJS_HP1020) {
+            if (!savedFirmwareFile.isFile) { status.text = "Firmware مخصوص HP LaserJet 1020 هنوز وارد برنامه نشده؛ فایل sihp1020.dl را انتخاب کن."; chooseFirmware(); return }
+            transferSavedFirmware(device, false)
+            return
+        }
+        val asset = profile.firmware
+        if (asset == null) { status.text = "برای ${profile.model} بسته Firmware در کاتالوگ معتبر تعریف نشده است؛ فایل مدل دیگری را ارسال نکن."; return }
+        val key = "%04X_%04X".format(device.vendorId, device.productId)
+        val packageFile = File(filesDir, "firmware/$key/${asset.fileName}")
+        if (!packageFile.isFile) { status.text = "بسته این مدل هنوز دریافت نشده است؛ ابتدا گزینه دریافت Firmware پرینتر متصل را اجرا کن."; return }
+        status.text = "در حال ارسال بسته تأییدشده ${profile.model}..."
+        worker.execute {
+            val result = runCatching {
+                usb.uploadProfileFirmware(device, profile, packageFile) { sent ->
+                    runOnUiThread { status.text = "در حال ارسال بسته: $sent بایت" }
+                }
+            }
+            runOnUiThread {
+                if (result.isSuccess && result.getOrNull()!!.startsWith("ارسال Firmware تأییدشده به پایان رسید:")) {
+                    firmwareTransferredProfiles.add(key)
+                }
+                status.text = result.getOrNull() ?: "ارسال بسته ناموفق بود: ${result.exceptionOrNull()?.message ?: "خطای نامشخص"}"
+            }
+        }
     }
 
     private fun maybeAutoUploadFirmware(device: UsbDevice) {
@@ -825,8 +852,13 @@ class MainActivity : Activity() {
             status.text = "مجوز USB برای چاپگر صادر نشده است."
             return
         }
-        if (profile.engine in setOf(PrinterProfileCatalog.Engine.FOO2ZJS_HP1020, PrinterProfileCatalog.Engine.FOO2XQX) && !firmwareTransferredThisSession) {
-            status.text = if (profile.engine == PrinterProfileCatalog.Engine.FOO2XQX) "ابتدا Firmware مخصوص P1006 را از مسیر Firmware همین پرینتر دریافت و ارسال کنید؛ تا آن زمان چاپ متوقف است." else "ابتدا Firmware رسمی sihp1020.dl را پس از روشن‌کردن چاپگر ارسال کنید."
+        val profileKey = "%04X_%04X".format(device.vendorId, device.productId)
+        val requiresProfileFirmware = profile.engine != PrinterProfileCatalog.Engine.FOO2ZJS_HP1020 && profile.firmware != null
+        if ((profile.engine == PrinterProfileCatalog.Engine.FOO2ZJS_HP1020 && !firmwareTransferredThisSession) ||
+            (requiresProfileFirmware && profileKey !in firmwareTransferredProfiles)) {
+            status.text = if (profile.engine == PrinterProfileCatalog.Engine.FOO2ZJS_HP1020)
+                "ابتدا Firmware رسمی این HP 1020 را پس از روشن‌کردن چاپگر ارسال کنید."
+            else "ابتدا بسته تأییدشده همین مدل را از بخش Firmware دریافت و به پرینتر ارسال کنید."
             return
         }
         if (pages.isEmpty()) {
@@ -853,7 +885,7 @@ class MainActivity : Activity() {
                         engine.convertPbmToZj(page.file, zjs, page.width, page.height, if (profile.engine == PrinterProfileCatalog.Engine.FOO2ZJS_HP1020) "-z1" else profile.engineOption)
                     }
                     runOnUiThread { status.text = "صفحه $sourcePageNumber: در حال ارسال به پرینتر..." }
-                    val sent = usb.sendZjStream(device, zjs) { bytes ->
+                    val sent = usb.sendPrintData(device, zjs) { bytes ->
                         runOnUiThread { status.text = "صفحه $sourcePageNumber: $bytes بایت ارسال شد..." }
                     }
                     report.append("صفحه $sourcePageNumber: $sent\n")
