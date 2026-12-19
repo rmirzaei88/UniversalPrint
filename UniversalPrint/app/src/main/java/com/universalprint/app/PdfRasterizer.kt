@@ -53,7 +53,7 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
     }
 
     /** Decodes a photo safely and places it, without cropping, on a white A4 page. */
-    fun rasterizeImage(uri: Uri, dpi: Int = 600, forceLandscape: Boolean = false): Result {
+    fun rasterizeImage(uri: Uri, dpi: Int = 600, forceLandscape: Boolean = false, crop: RectF? = null): Result {
         require(dpi in 150..600) { "DPI پشتیبانی نمی‌شود." }
         // Some Android document/photo providers expose a short-lived stream. Copy once
         // to app cache, then decode the same stable local file for both bounds and pixels.
@@ -89,6 +89,13 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
                 Bitmap.createBitmap(decodedImage, 0, 0, decodedImage.width, decodedImage.height, orientationMatrix, true)
                     .also { decodedImage.recycle() }
             }
+            val croppedImage = if (crop != null) {
+                val left = (crop.left.coerceIn(0f, 1f) * image.width).toInt().coerceIn(0, image.width - 1)
+                val top = (crop.top.coerceIn(0f, 1f) * image.height).toInt().coerceIn(0, image.height - 1)
+                val right = (crop.right.coerceIn(0f, 1f) * image.width).toInt().coerceIn(left + 1, image.width)
+                val bottom = (crop.bottom.coerceIn(0f, 1f) * image.height).toInt().coerceIn(top + 1, image.height)
+                Bitmap.createBitmap(image, left, top, right - left, bottom - top).also { image.recycle() }
+            } else image
             // HP 1020 feeds A4 in portrait; landscape is rendered as rotated content
             // inside that portrait raster to avoid unsupported wide-page metadata.
             val width = A4_SHORT(dpi)
@@ -205,7 +212,7 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
     private fun A4_LONG(dpi: Int) = (297.0 / 25.4 * dpi).roundToInt()
 
     companion object {
-        private const val BLACK_THRESHOLD = 180
+        private const val BLACK_THRESHOLD = 165
         private const val BAND_HEIGHT = 384
         private const val MAX_PIXELS = 40_000_000L
         private const val MAX_IMAGE_SIDE = 3200
