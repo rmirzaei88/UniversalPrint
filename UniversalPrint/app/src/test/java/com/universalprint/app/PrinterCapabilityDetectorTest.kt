@@ -29,4 +29,22 @@ class PrinterCapabilityDetectorTest {
     fun missingCommandSetsDoNotGuessAnyLanguage() {
         assertTrue(PrinterCapabilityDetector.formatsFromCommandSets(emptyList()).isEmpty())
     }
+
+    @Test
+    fun explicitPostScriptAndRasterLanguagesAreRecognized() {
+        val formats = PrinterCapabilityDetector.formatsFromCommandSets(
+            listOf("POSTSCRIPT3", "PWG_RASTER", "URF")
+        )
+        assertTrue(formats.contains(PrintDataFormat.POSTSCRIPT))
+        assertTrue(formats.contains(PrintDataFormat.PWG_RASTER))
+        assertTrue(formats.contains(PrintDataFormat.APPLE_RASTER))
+    }
+
+    @Test
+    fun genericPsDoesNotEnablePostScriptEngine() {
+        val formats = PrinterCapabilityDetector.formatsFromCommandSets(listOf("PS", "PCL"))
+        assertFalse(formats.contains(PrintDataFormat.POSTSCRIPT))
+        assertFalse(formats.contains(PrintDataFormat.PCL5E))
+    }
+
 }
