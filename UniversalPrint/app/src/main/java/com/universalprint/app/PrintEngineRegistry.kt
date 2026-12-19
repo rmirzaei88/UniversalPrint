@@ -59,6 +59,11 @@ object PrintEngineRegistry {
         descriptors.firstOrNull { it.id == id }
 
     fun all(): List<PrintEngineDescriptor> = descriptors.toList()
+
+    /** A profile is printable only when its engine has a shipped converter. */
+    fun canPrint(profile: PrinterProfileCatalog.Profile): Boolean =
+        profile.engine != PrinterProfileCatalog.Engine.UNSUPPORTED && find(profile.engine) != null
+
 }
 
 /** Chooses only an engine whose input, output language and transport constraints match. */
