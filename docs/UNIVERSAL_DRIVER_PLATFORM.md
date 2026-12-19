@@ -83,3 +83,11 @@ A new model that uses an existing engine should be addable without an APK rebuil
 - Unknown or unsupported devices are diagnosed safely.
 - HP 1020 continues to work through its existing known path.
 - Build and tests pass, and each claimed model has a recorded physical test result.
+
+## PCL5e encoder milestone (0.17.0 work in progress)
+
+A manufacturer-neutral PBM P4 to uncompressed PCL5e raster encoder has now been added, together with unit tests for raster framing, row-byte preservation, comments, and CRLF headers. The encoder emits A4 page selection, the requested raster resolution, raster dimensions, one raster transfer command per row, and page termination.
+
+**Important boundary:** this encoder is not yet registered in the live print route and must not be treated as working printer support. It is intended only for devices whose IEEE-1284 command set or exact verified catalog profile explicitly confirms PCL5/PCL5e. PCL6/XL, PCL3GUI, and proprietary host-based languages are not interchangeable with PCL5e. The next integration step must connect the encoder to the document-to-USB pipeline and add capability-gated routing tests before any model can use it.
+
+An Android CI workflow has also been added to build the debug APK and run unit tests using Java 17, Android SDK 35, NDK 27.2.12479018, and Gradle 8.9. Its first run and a successful APK build are still pending verification.
