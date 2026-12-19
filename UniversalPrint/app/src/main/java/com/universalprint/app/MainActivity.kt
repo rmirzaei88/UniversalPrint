@@ -51,6 +51,8 @@ class MainActivity : Activity() {
     private var firmwareUploadInProgress = false
     private val catalogLookupInProgress = mutableSetOf<Int>()
     private val catalogLookupCompleted = mutableSetOf<Int>()
+    private val firmwareDownloadInProgress = mutableSetOf<String>()
+    private val firmwareDownloaded = mutableSetOf<String>()
     private val savedFirmwareFile: File by lazy { File(filesDir, "firmware/sihp1020.dl") }
     private val permissionAction by lazy { "$packageName.USB_PERMISSION" }
 
@@ -225,6 +227,8 @@ class MainActivity : Activity() {
             if (profile != null) {
                 append("مدل: ${profile.model}\n")
                 append("پروفایل: ${PrinterProfileCatalog.engineLabel(profile.engine)}\n")
+                if (profile.engineOption.isNotBlank()) append("تنظیم موتور: ${profile.engineOption}\n")
+                if (profile.firmware != null) append("Firmware اختصاصی: آماده دریافت از کاتالوگ آنلاین\n")
                 append(if (profile.engine == PrinterProfileCatalog.Engine.FOO2ZJS_HP1020)
                     "درایور مستقیم USB آماده است.\n"
                     else "پروفایل شناسایی شد؛ اتصال موتور چاپ این مدل هنوز باید تکمیل و آزمایش شود.\n")
@@ -236,6 +240,34 @@ class MainActivity : Activity() {
             append(endpoints.joinToString("\n") { "IF ${it.interfaceId} / ${it.direction} / ${it.type} / آدرس ${it.endpointAddress}" })
         }
         if (hp && usb.hasPermission(device)) maybeAutoUploadFirmware(device)
+        if (profile?.firmware != null) {
+            val packageKey = "%04X:%04X".format(device.vendorId, device.productId)
+            if (packageKey !in firmwareDownloaded && packageKey !in firmwareDownloadInProgress) {
+                firmwareDownloadInProgress.add(packageKey)
+                status.text = status.text.toString() + "\\nدر حال دریافت و بررسی Firmware مخصوص این مدل..."
+                worker.execute {
+                    val result = runCatching {
+                        PrinterProfileCatalog.downloadFirmware(
+                            profile,
+                            File(filesDir, "firmware/${packageKey.replace(':', '_')}")
+                        )
+                    }
+                    runOnUiThread {
+                        firmwareDownloadInProgress.remove(packageKey)
+                        if (result.isSuccess) {
+                            firmwareDownloaded.add(packageKey)
+                            if (selectedDevice?.deviceId == device.deviceId) {
+                                status.text = status.text.toString() +
+                                    "\\nFirmware دانلود و از نظر اندازه و SHA-256 تأیید شد."
+                            }
+                        } else if (selectedDevice?.deviceId == device.deviceId) {
+                            status.text = status.text.toString() +
+                                "\\nدریافت Firmware ناموفق بود: ${result.exceptionOrNull()?.message}"
+                        }
+                    }
+                }
+            }
+        }
         if (profile == null && printerClass &&
             device.deviceId !in catalogLookupInProgress && device.deviceId !in catalogLookupCompleted) {
             catalogLookupInProgress.add(device.deviceId)
