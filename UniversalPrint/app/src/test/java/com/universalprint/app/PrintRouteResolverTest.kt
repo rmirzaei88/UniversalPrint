@@ -95,4 +95,13 @@ class PrintRouteResolverTest {
         assertNull(PrintEngineRegistry.find(PrinterProfileCatalog.Engine.UNSUPPORTED))
     }
 
+
+    @Test
+    fun landscapeFeedRotationIsAnEngineCapabilityNotAPrinterModelCheck() {
+        assertEquals(true, PrintEngineRegistry.find(PrinterProfileCatalog.Engine.FOO2ZJS_HP1020)?.requiresRotatedLandscapeFeed)
+        assertEquals(false, PrintEngineRegistry.find(PrinterProfileCatalog.Engine.FOO2ZJS)?.requiresRotatedLandscapeFeed)
+        assertEquals(false, PrintEngineRegistry.find(PrinterProfileCatalog.Engine.FOO2XQX)?.requiresRotatedLandscapeFeed)
+        assertEquals(false, PrintEngineRegistry.find(PrinterProfileCatalog.Engine.PCL5E)?.requiresRotatedLandscapeFeed)
+        assertEquals(false, PrintEngineRegistry.find(PrinterProfileCatalog.Engine.POSTSCRIPT)?.requiresRotatedLandscapeFeed)
+    }
 }

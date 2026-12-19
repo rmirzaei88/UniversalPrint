@@ -54,22 +54,30 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
     /** Decodes a photo safely and places it, without cropping, on a white A4 page. */
     fun rasterizeImage(uri: Uri, dpi: Int = 600, forceLandscape: Boolean? = null, crop: RectF? = null, portraitFeedLandscape: Boolean = false): Result {
         require(dpi in 150..600) { "DPI پشتیبانی نمی‌شود." }
-        // Some Android document/photo providers expose a short-lived stream. Copy once
-        // to app cache, then decode the same stable local file for both bounds and pixels.
         val sourceFile = File(cacheDir, "universal-print-image-${System.nanoTime()}.tmp")
+        var decodedImage: Bitmap? = null
+        var image: Bitmap? = null
+        var croppedImage: Bitmap? = null
+        var printImage: Bitmap? = null
         try {
             val input = resolver.openInputStream(uri)
                 ?: throw IllegalArgumentException("ارائه‌دهنده فایل، جریان خواندن عکس را باز نکرد.")
             input.use { source -> FileOutputStream(sourceFile).use { target -> source.copyTo(target) } }
             require(sourceFile.isFile && sourceFile.length() > 0L) { "فایل عکس خالی یا غیرقابل‌خواندن است." }
+
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(sourceFile.absolutePath, bounds)
             require(bounds.outWidth > 0 && bounds.outHeight > 0) { "فرمت یا محتوای فایل عکس معتبر نیست." }
+
             var sample = 1
             while (maxOf(bounds.outWidth / sample, bounds.outHeight / sample) > MAX_IMAGE_SIDE) sample *= 2
-            val options = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888 }
-            val decodedImage = BitmapFactory.decodeFile(sourceFile.absolutePath, options)
+            val options = BitmapFactory.Options().apply {
+                inSampleSize = sample
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+            decodedImage = BitmapFactory.decodeFile(sourceFile.absolutePath, options)
                 ?: throw IllegalArgumentException("رمزگشایی تصویر از حافظه موقت ناموفق بود.")
+
             val orientation = ExifInterface(sourceFile).getAttributeInt(
                 ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL
             )
@@ -78,35 +86,55 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
                 ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> orientationMatrix.setScale(-1f, 1f)
                 ExifInterface.ORIENTATION_ROTATE_180 -> orientationMatrix.setRotate(180f)
                 ExifInterface.ORIENTATION_FLIP_VERTICAL -> orientationMatrix.setScale(1f, -1f)
-                ExifInterface.ORIENTATION_TRANSPOSE -> { orientationMatrix.setRotate(90f); orientationMatrix.postScale(-1f, 1f) }
+                ExifInterface.ORIENTATION_TRANSPOSE -> {
+                    orientationMatrix.setRotate(90f)
+                    orientationMatrix.postScale(-1f, 1f)
+                }
                 ExifInterface.ORIENTATION_ROTATE_90 -> orientationMatrix.setRotate(90f)
-                ExifInterface.ORIENTATION_TRANSVERSE -> { orientationMatrix.setRotate(-90f); orientationMatrix.postScale(-1f, 1f) }
+                ExifInterface.ORIENTATION_TRANSVERSE -> {
+                    orientationMatrix.setRotate(-90f)
+                    orientationMatrix.postScale(-1f, 1f)
+                }
                 ExifInterface.ORIENTATION_ROTATE_270 -> orientationMatrix.setRotate(-90f)
             }
-            val image = if (orientation == ExifInterface.ORIENTATION_NORMAL ||
-                orientation == ExifInterface.ORIENTATION_UNDEFINED) decodedImage else {
-                Bitmap.createBitmap(decodedImage, 0, 0, decodedImage.width, decodedImage.height, orientationMatrix, true)
-                    .also { decodedImage.recycle() }
+
+            val decoded = decodedImage
+                ?: throw IllegalStateException("تصویر رمزگشایی نشده است.")
+            image = if (orientation == ExifInterface.ORIENTATION_NORMAL ||
+                orientation == ExifInterface.ORIENTATION_UNDEFINED) {
+                decoded
+            } else {
+                Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, orientationMatrix, true)
+                    .also { decoded.recycle() }
             }
-            val croppedImage = if (crop != null) {
-                val left = (crop.left.coerceIn(0f, 1f) * image.width).toInt().coerceIn(0, image.width - 1)
-                val top = (crop.top.coerceIn(0f, 1f) * image.height).toInt().coerceIn(0, image.height - 1)
-                val right = (crop.right.coerceIn(0f, 1f) * image.width).toInt().coerceIn(left + 1, image.width)
-                val bottom = (crop.bottom.coerceIn(0f, 1f) * image.height).toInt().coerceIn(top + 1, image.height)
-                Bitmap.createBitmap(image, left, top, right - left, bottom - top)
-            } else image
-            val landscape = forceLandscape ?: (croppedImage.width > croppedImage.height)
+
+            val oriented = image ?: throw IllegalStateException("تصویر آماده‌سازی نشده است.")
+            croppedImage = if (crop != null) {
+                val left = (crop.left.coerceIn(0f, 1f) * oriented.width).toInt().coerceIn(0, oriented.width - 1)
+                val top = (crop.top.coerceIn(0f, 1f) * oriented.height).toInt().coerceIn(0, oriented.height - 1)
+                val right = (crop.right.coerceIn(0f, 1f) * oriented.width).toInt().coerceIn(left + 1, oriented.width)
+                val bottom = (crop.bottom.coerceIn(0f, 1f) * oriented.height).toInt().coerceIn(top + 1, oriented.height)
+                Bitmap.createBitmap(oriented, left, top, right - left, bottom - top)
+            } else {
+                oriented
+            }
+
+            val cropped = croppedImage ?: throw IllegalStateException("برش تصویر ناموفق بود.")
+            val landscape = forceLandscape ?: (cropped.width > cropped.height)
             val width = if (portraitFeedLandscape) A4_SHORT(dpi) else if (landscape) A4_LONG(dpi) else A4_SHORT(dpi)
             val height = if (portraitFeedLandscape) A4_LONG(dpi) else if (landscape) A4_SHORT(dpi) else A4_LONG(dpi)
-            val printImage = if (portraitFeedLandscape && landscape) {
-                Bitmap.createBitmap(croppedImage, 0, 0, croppedImage.width, croppedImage.height,
+            printImage = if (portraitFeedLandscape && landscape) {
+                Bitmap.createBitmap(cropped, 0, 0, cropped.width, cropped.height,
                     Matrix().apply { setRotate(90f) }, true)
-            } else croppedImage
-            try {
+            } else {
+                cropped
+            }
+
+            val printable = printImage ?: throw IllegalStateException("تصویر چاپ آماده نیست.")
             require(width.toLong() * height.toLong() <= MAX_PIXELS) { "ابعاد صفحه بیش از حد بزرگ است." }
-            val scale = min(width / printImage.width.toFloat(), height / printImage.height.toFloat()) * PHOTO_CONTENT_SCALE
-            val drawW = printImage.width * scale
-            val drawH = printImage.height * scale
+            val scale = min(width / printable.width.toFloat(), height / printable.height.toFloat()) * PHOTO_CONTENT_SCALE
+            val drawW = printable.width * scale
+            val drawH = printable.height * scale
             val left = (width - drawW) / 2f
             val top = (height - drawH) / 2f
             val outputDir = prepareOutputDir()
@@ -121,17 +149,20 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
                         band.eraseColor(Color.WHITE)
                         val canvas = Canvas(band)
                         canvas.translate(0f, -y.toFloat())
-                        canvas.drawBitmap(printImage, null, RectF(left, top, left + drawW, top + drawH),
+                        canvas.drawBitmap(printable, null, RectF(left, top, left + drawW, top + drawH),
                             Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
                         writeBand(out, band)
-                    } finally { band.recycle() }
+                    } finally {
+                        band.recycle()
+                    }
                     y += bandHeight
                 }
             }
             return Result(listOf(PageRaster(file, width, height, file.length())), dpi)
-            } finally { if (printImage !== croppedImage) printImage.recycle() }
-        } finally { if (croppedImage !== image) croppedImage.recycle(); image.recycle() }
         } finally {
+            listOfNotNull(printImage, croppedImage, image, decodedImage)
+                .distinct()
+                .forEach { bitmap -> if (!bitmap.isRecycled) bitmap.recycle() }
             sourceFile.delete()
         }
     }

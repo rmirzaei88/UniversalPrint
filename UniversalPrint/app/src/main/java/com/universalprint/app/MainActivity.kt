@@ -209,7 +209,7 @@ class MainActivity : Activity() {
             status.text = "دستگاه USB دارای رابط Bulk OUT پیدا نشد. کابل OTG، برق پرینتر و اتصال را بررسی کنید."
             return
         }
-        val p = printers.firstOrNull { it.isHpLaserJet1020 } ?: printers.first()
+        val p = printers.firstOrNull { it.device.deviceId == selectedDevice?.deviceId } ?: printers.first()
         if (selectedDevice?.deviceId != p.device.deviceId) firmwareTransferredThisSession = false
         selectedDevice = p.device
         if (!usb.hasPermission(p.device)) {
@@ -678,7 +678,7 @@ class MainActivity : Activity() {
                 return@setOnClickListener
             }
             dialog.dismiss()
-            printHp1020UsbPages(pages, selectedLandscape)
+            printUsbPages(pages, selectedLandscape)
         }
         dialog.setOnShowListener { renderPage(1) }
         dialog.show()
@@ -1003,10 +1003,10 @@ class MainActivity : Activity() {
             status.text = "بازه صفحات معتبر نیست."
             return
         }
-        printHp1020UsbPages((firstPage..minOf(lastPage, pageCount)).toList())
+        printUsbPages((firstPage..minOf(lastPage, pageCount)).toList())
     }
 
-    private fun printHp1020UsbPages(pages: List<Int>, forceLandscape: Boolean? = null) {
+    private fun printUsbPages(pages: List<Int>, forceLandscape: Boolean? = null) {
         val device = selectedDevice
         val uri = selectedPdf
         if (device == null || uri == null) {
@@ -1060,7 +1060,7 @@ class MainActivity : Activity() {
             status.text = "هیچ صفحه‌ای برای چاپ انتخاب نشده است."
             return
         }
-        val portraitFeedLandscape = profile.engine == PrinterProfileCatalog.Engine.FOO2ZJS_HP1020
+        val portraitFeedLandscape = descriptor.requiresRotatedLandscapeFeed
         status.text = "در حال آماده‌سازی صفحات انتخاب‌شده..."
         worker.execute {
             val result = try {
