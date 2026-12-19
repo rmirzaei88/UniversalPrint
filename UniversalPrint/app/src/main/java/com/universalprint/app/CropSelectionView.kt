@@ -14,7 +14,7 @@ import kotlin.math.min
 /** Simple touch crop selector; returned coordinates are normalized to the source bitmap. */
 class CropSelectionView(context: Context, private val bitmap: Bitmap) : View(context) {
     private val imageBounds = RectF()
-    private val crop = RectF(0.05f, 0.05f, 0.95f, 0.95f)
+    private val crop = RectF(0f, 0f, 1f, 1f)
     private var dragStartX = 0f
     private var dragStartY = 0f
     private val imagePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
