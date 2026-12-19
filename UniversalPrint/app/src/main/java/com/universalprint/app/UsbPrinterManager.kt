@@ -21,6 +21,7 @@ class UsbPrinterManager(context: Context) {
         val device: UsbDevice,
         val displayName: String,
         val isHpLaserJet1020: Boolean,
+        val isHpLaserJetP1006: Boolean,
         val bulkOutCount: Int
     )
 
@@ -42,15 +43,16 @@ class UsbPrinterManager(context: Context) {
             }
         }
         val hp = device.vendorId == HP_VENDOR_ID && device.productId == HP_LASERJET_1020_PRODUCT_ID
+        val hpP1006 = device.vendorId == HP_VENDOR_ID && device.productId == HP_LASERJET_P1006_PRODUCT_ID
         // Avoid treating arbitrary USB storage/HID devices as printers. HP 1020 is
         // explicitly accepted by VID/PID; other devices must expose Printer class 7.
         val hasPrinterClass = (0 until device.interfaceCount).any {
             device.getInterface(it).interfaceClass == USB_CLASS_PRINTER
         }
-        if (outCount == 0 || (!hp && !hasPrinterClass)) return@mapNotNull null
+        if (outCount == 0 || (!hp && !hpP1006 && !hasPrinterClass)) return@mapNotNull null
         val name = device.productName?.takeIf { it.isNotBlank() }
             ?: "USB device (%04X:%04X)".format(device.vendorId, device.productId)
-        PrinterInfo(device, name, hp, outCount)
+        PrinterInfo(device, name, hp, hpP1006, outCount)
     }
 
     fun hasPermission(device: UsbDevice): Boolean = usbManager.hasPermission(device)
@@ -243,6 +245,7 @@ class UsbPrinterManager(context: Context) {
     companion object {
         const val HP_VENDOR_ID = 0x03F0
         const val HP_LASERJET_1020_PRODUCT_ID = 0x2B17
+        const val HP_LASERJET_P1006_PRODUCT_ID = 0x3E17
         private const val USB_CLASS_PRINTER = 7
         private const val MAX_FIRMWARE_BYTES = 8L * 1024L * 1024L
     }
