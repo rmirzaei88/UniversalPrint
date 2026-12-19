@@ -244,6 +244,26 @@ class MainActivity : Activity() {
             append(endpoints.joinToString("\n") { "IF ${it.interfaceId} / ${it.direction} / ${it.type} / آدرس ${it.endpointAddress}" })
         }
         if (hp && usb.hasPermission(device)) maybeAutoUploadFirmware(device)
+        // Read the standards-based IEEE-1284 identity in the background. This is
+        // passive identification only; it never sends a print job or guesses a driver.
+        if (usb.hasPermission(device)) {
+            worker.execute {
+                val deviceId = runCatching { UsbPrinterDeviceIdReader.read(device, usb) }.getOrNull()
+                if (deviceId != null) runOnUiThread {
+                    if (selectedDevice?.deviceId == device.deviceId) {
+                        val details = buildList {
+                            deviceId.manufacturer?.let { add("سازنده IEEE-1284: $it") }
+                            deviceId.model?.let { add("مدل IEEE-1284: $it") }
+                            if (deviceId.commandSets.isNotEmpty())
+                                add("زبان‌های اعلام‌شده: \${deviceId.commandSets.joinToString(", ")}")
+                            deviceId.description?.let { add("توضیحات دستگاه: $it") }
+                        }
+                        if (details.isNotEmpty())
+                            status.text = status.text.toString() + "\n\n" + details.joinToString("\n")
+                    }
+                }
+            }
+        }
         if (profile == null && potentialPrinter && device.deviceId !in catalogLookupInProgress) {
             catalogLookupInProgress.add(device.deviceId)
             status.text = status.text.toString() + "\nدر حال بررسی کاتالوگ آنلاین مدل و درایور..."
