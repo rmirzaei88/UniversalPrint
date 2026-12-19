@@ -88,4 +88,11 @@ class PrintRouteResolverTest {
         assertEquals(PrintDataFormat.POSTSCRIPT, route?.outputFormat)
     }
 
+    @Test
+    fun explicitQpdlCapabilityIsNotRoutableUntilDedicatedEncoderExists() {
+        val route = PrintRouteResolver.resolve(request("Samsung", setOf(PrintDataFormat.QPDL)))
+        assertNull(route)
+        assertNull(PrintEngineRegistry.find(PrinterProfileCatalog.Engine.UNSUPPORTED))
+    }
+
 }
