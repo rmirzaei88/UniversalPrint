@@ -181,6 +181,57 @@ class UsbPrinterManager(context: Context) {
         }
     }
 
+    /** Sends only a catalog-declared, locally verified firmware asset to its matching USB printer. */
+    fun uploadProfileFirmware(device: UsbDevice, profile: PrinterProfileCatalog.Profile, file: File, onProgress: (Long) -> Unit): String {
+        val current = PrinterProfileCatalog.find(device)
+        if (current == null || current.vendorId != profile.vendorId || current.productId != profile.productId)
+            return "پروفایل با پرینتر متصل مطابقت ندارد؛ ارسال Firmware متوقف شد."
+        val asset = profile.firmware ?: return "برای این مدل Firmware تعریف نشده است."
+        if (file.name != asset.fileName || !file.isFile || file.length() !in asset.minBytes..asset.maxBytes)
+            return "فایل Firmware با مشخصات کاتالوگ مطابقت ندارد."
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(file.readBytes())
+            .joinToString("") { "%02x".format(it) }
+        if (digest != asset.sha256) return "اعتبارسنجی SHA-256 پیش از ارسال ناموفق بود."
+        val connection = open(device) ?: return "مجوز یا اتصال USB در دسترس نیست."
+        try {
+            var chosenInterface: UsbInterface? = null
+            var chosenEndpoint: UsbEndpoint? = null
+            search@ for (i in 0 until device.interfaceCount) {
+                val intf = device.getInterface(i)
+                for (e in 0 until intf.endpointCount) {
+                    val endpoint = intf.getEndpoint(e)
+                    if (endpoint.type == UsbConstants.USB_ENDPOINT_XFER_BULK && endpoint.direction == UsbConstants.USB_DIR_OUT) {
+                        chosenInterface = intf
+                        chosenEndpoint = endpoint
+                        break@search
+                    }
+                }
+            }
+            val intf = chosenInterface ?: return "Bulk OUT برای ارسال Firmware پیدا نشد."
+            val endpoint = chosenEndpoint ?: return "Endpoint خروجی USB پیدا نشد."
+            if (!connection.claimInterface(intf, true)) return "دسترسی به رابط USB ناموفق بود."
+            try {
+                var total = 0L
+                FileInputStream(file).buffered().use { input ->
+                    val buffer = ByteArray(16 * 1024)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        if (count == 0) continue
+                        var offset = 0
+                        while (offset < count) {
+                            val sent = connection.bulkTransfer(endpoint, buffer, offset, count - offset, 30000)
+                            if (sent <= 0) return "ارسال Firmware پس از $total بایت متوقف شد (کد $sent)."
+                            offset += sent
+                            total += sent
+                            onProgress(total)
+                        }
+                    }
+                }
+                return "ارسال Firmware تأییدشده به پایان رسید: $total بایت. آماده‌بودن چاپگر باید با چاپ آزمایشی بررسی شود."
+            } finally { connection.releaseInterface(intf) }
+        } finally { connection.close() }
+    }
     /**
      * Stages and size-checks the complete firmware before touching the printer,
      * then streams it to the HP 1020 Bulk OUT endpoint.
