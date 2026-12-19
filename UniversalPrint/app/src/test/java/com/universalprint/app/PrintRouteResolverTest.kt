@@ -58,14 +58,6 @@ class PrintRouteResolverTest {
             request("Canon", setOf(PrintDataFormat.XQX), usb = false)
         ))
     }
-
-    @Test
-    fun recognitionOnlyProfilesNeverResolveToAPrintEngine() {
-        assertNull(PrintEngineRegistry.find(PrinterProfileCatalog.Engine.UNSUPPORTED))
-        assertNull(PrintRouteResolver.resolve(
-            request("Canon", emptySet())
-        ))
-    }
     @Test
     fun recognitionOnlyProfilesNeverResolveToAPrintEngine() {
         val unsupported = PrinterProfileCatalog.Profile(
