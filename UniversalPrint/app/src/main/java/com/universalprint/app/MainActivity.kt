@@ -264,10 +264,20 @@ class MainActivity : Activity() {
                         if (details.isNotEmpty())
                             status.text = status.text.toString() + "\n\n" + details.joinToString("\n")
                         val catalogProfile = PrinterProfileCatalog.find(device)
-                        if (PrinterCapabilityDetector.supportsPcl5e(deviceId.commandSets) &&
+                        val detectedFormats = PrinterCapabilityDetector.formatsFromCommandSets(deviceId.commandSets)
+                        if (detectedFormats.isNotEmpty() &&
                             (catalogProfile == null || !PrintEngineRegistry.canPrint(catalogProfile))) {
+                            val languages = detectedFormats.joinToString("، ") {
+                                when (it) {
+                                    PrintDataFormat.PCL5E -> "PCL5e"
+                                    PrintDataFormat.POSTSCRIPT -> "PostScript"
+                                    PrintDataFormat.PWG_RASTER -> "PWG Raster"
+                                    PrintDataFormat.APPLE_RASTER -> "Apple Raster"
+                                    else -> it.name
+                                }
+                            }
                             status.text = status.text.toString() +
-                                "\n\nزبان PCL5e توسط خود پرینتر اعلام شد؛ موتور عمومی PCL5e آماده استفاده است."
+                                "\n\nزبان چاپ اعلام‌شده توسط پرینتر: $languages"
                         }
                     }
                 }
@@ -922,6 +932,7 @@ class MainActivity : Activity() {
                 val engine = Foo2zjsEngine()
                 val xqxEngine = if (profile.engine == PrinterProfileCatalog.Engine.FOO2XQX) Foo2xqxEngine() else null
                 val pcl5eEncoder = if (profile.engine == PrinterProfileCatalog.Engine.PCL5E) Pcl5eRasterEncoder() else null
+                val postScriptEncoder = if (profile.engine == PrinterProfileCatalog.Engine.POSTSCRIPT) PostScriptRasterEncoder() else null
                 val jobDir = File(cacheDir, "usb-print-jobs").apply { mkdirs() }
                 val report = StringBuilder("تعداد صفحات درخواستی: ${pages.size}\n")
                 for (sourcePageNumber in pages) {
@@ -929,10 +940,16 @@ class MainActivity : Activity() {
                         else rasterizer.rasterize(uri, 600, sourcePageNumber, sourcePageNumber)
                     val page = raster.pages.firstOrNull()
                         ?: throw IOException("رندر صفحه $sourcePageNumber خروجی نداشت.")
-                    val printData = File(jobDir, "page-$sourcePageNumber.${if (profile.engine == PrinterProfileCatalog.Engine.PCL5E) "pcl" else "prn"}")
+                    val extension = when (profile.engine) {
+                        PrinterProfileCatalog.Engine.PCL5E -> "pcl"
+                        PrinterProfileCatalog.Engine.POSTSCRIPT -> "ps"
+                        else -> "prn"
+                    }
+                    val printData = File(jobDir, "page-$sourcePageNumber.$extension")
                     when (profile.engine) {
                         PrinterProfileCatalog.Engine.FOO2XQX -> xqxEngine!!.convertPbmToXqx(page.file, printData, page.width, page.height)
                         PrinterProfileCatalog.Engine.PCL5E -> pcl5eEncoder!!.convertPbm(page.file, printData, 600)
+                        PrinterProfileCatalog.Engine.POSTSCRIPT -> postScriptEncoder!!.convertPbm(page.file, printData, 600)
                         else -> engine.convertPbmToZj(page.file, printData, page.width, page.height, if (profile.engine == PrinterProfileCatalog.Engine.FOO2ZJS_HP1020) "-z1" else profile.engineOption)
                     }
                     runOnUiThread { status.text = "صفحه $sourcePageNumber: در حال ارسال به پرینتر..." }
