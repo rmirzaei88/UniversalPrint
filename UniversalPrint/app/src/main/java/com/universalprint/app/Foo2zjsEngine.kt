@@ -5,7 +5,7 @@ import java.io.FileInputStream
 
 /**
  * JNI bridge to the OpenPrinting foo2zjs converter.
- * HP LaserJet 1020 parameters are fixed here: -P -z1 -L0, 600 dpi.
+ * Uses only validated model options supplied by the remote printer profile. HP 1020 keeps -z1.
  */
 class Foo2zjsEngine {
     external fun nativeConvert(inputPath: String, outputPath: String, width: Int, height: Int, modelOption: String): Int
