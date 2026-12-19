@@ -43,6 +43,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private var selectedPdf: Uri? = null
     private var selectedImage = false
+    private var selectedImageCrop: android.graphics.RectF? = null
     private var selectedFirmware: Uri? = null
     private var rasterSummary: String? = null
     private val worker = Executors.newSingleThreadExecutor()
@@ -354,6 +355,12 @@ class MainActivity : Activity() {
                 }
             }
         }
+        val cropButton = Button(this).apply {
+            text = "برش عکس / حذف حاشیه"
+            isAllCaps = false
+            visibility = if (selectedImage) android.view.View.VISIBLE else android.view.View.GONE
+            setOnClickListener { openImageCropEditor(uri) }
+        }
         val pageNavigation = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -407,6 +414,7 @@ class MainActivity : Activity() {
             setPadding(dp(12), dp(10), dp(12), dp(8))
             addView(pageLabel, LinearLayout.LayoutParams(-1, dp(30)))
             addView(orientationChoice, LinearLayout.LayoutParams(-1, dp(44)))
+            addView(cropButton, LinearLayout.LayoutParams(-1, dp(44)))
             addView(image, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(pageNavigation, LinearLayout.LayoutParams(-1, dp(48)))
             addView(selectCurrent, LinearLayout.LayoutParams(-1, dp(42)))
@@ -504,6 +512,50 @@ class MainActivity : Activity() {
      * Android Print Service (for example Mopria or a vendor Wi-Fi print service).
      * This is a real PDF print path, separate from the unfinished HP 1020 USB driver.
      */
+    private fun openImageCropEditor(uri: Uri) {
+        if (!selectedImage) return
+        status.text = "در حال آماده‌سازی ابزار برش عکس..."
+        worker.execute {
+            val bitmap = try {
+                contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+                    ?: throw IOException("خواندن عکس ناموفق بود.")
+            } catch (e: Exception) {
+                runOnUiThread { status.text = "بازکردن عکس برای برش ناموفق بود: ${e.message}" }
+                return@execute
+            }
+            runOnUiThread {
+                val cropView = CropSelectionView(this, bitmap)
+                val instructions = TextView(this).apply {
+                    text = "با انگشت محدوده موردنظر را روی عکس بکش. فقط کادر انتخاب‌شده چاپ می‌شود."
+                    textSize = 13f
+                    gravity = Gravity.CENTER
+                    setPadding(dp(8), dp(8), dp(8), dp(8))
+                }
+                val container = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(instructions, LinearLayout.LayoutParams(-1, dp(58)))
+                    addView(cropView, LinearLayout.LayoutParams(-1, dp(360)))
+                }
+                android.app.AlertDialog.Builder(this)
+                    .setTitle("برش عکس")
+                    .setView(container)
+                    .setPositiveButton("تأیید برش") { _, _ ->
+                        selectedImageCrop = cropView.getNormalizedCrop()
+                        status.text = "محدوده برش ذخیره شد؛ هنگام چاپ فقط همین قسمت عکس استفاده می‌شود."
+                        bitmap.recycle()
+                    }
+                    .setNeutralButton("بازگشت به عکس کامل") { _, _ ->
+                        selectedImageCrop = null
+                        status.text = "برش حذف شد؛ عکس کامل چاپ می‌شود."
+                        bitmap.recycle()
+                    }
+                    .setNegativeButton("انصراف") { _, _ -> bitmap.recycle() }
+                    .setOnCancelListener { bitmap.recycle() }
+                    .show()
+            }
+        }
+    }
+
     private fun printPdfWithAndroidService() {
         val uri = selectedPdf
         if (uri == null) {
@@ -786,7 +838,7 @@ class MainActivity : Activity() {
                 val jobDir = File(cacheDir, "foo2zjs-jobs").apply { mkdirs() }
                 val report = StringBuilder("تعداد صفحات درخواستی: ${pages.size}\n")
                 for (sourcePageNumber in pages) {
-                    val raster = if (selectedImage) rasterizer.rasterizeImage(uri, 600, forceLandscape)
+                    val raster = if (selectedImage) rasterizer.rasterizeImage(uri, 600, forceLandscape, selectedImageCrop)
                         else rasterizer.rasterize(uri, 600, sourcePageNumber, sourcePageNumber, forceLandscape)
                     val page = raster.pages.firstOrNull()
                         ?: throw IOException("رندر صفحه $sourcePageNumber خروجی نداشت.")
