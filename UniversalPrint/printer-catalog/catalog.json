@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 3,
+  "catalogVersion": 4,
   "profiles": [
     {
       "vendorId": 1008,
@@ -21,6 +21,24 @@
       "model": "HP LaserJet Pro P1102",
       "engine": "FOO2ZJS",
       "engineOption": "-z2"
+    },
+    {
+      "vendorId": 1193,
+      "productId": 9846,
+      "model": "Canon LBP2900 (CAPT)",
+      "engine": "UNSUPPORTED"
+    },
+    {
+      "vendorId": 1256,
+      "productId": 13071,
+      "model": "Samsung ML-2160 (SPL)",
+      "engine": "UNSUPPORTED"
+    },
+    {
+      "vendorId": 1273,
+      "productId": 14,
+      "model": "Brother HL-1450",
+      "engine": "UNSUPPORTED"
     }
   ]
 }
