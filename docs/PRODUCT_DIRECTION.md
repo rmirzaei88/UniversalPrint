@@ -2,6 +2,12 @@
 
 UniversalPrint is a general-purpose Android printing platform, not an app for HP, one printer family, or a fixed list of hand-coded models.
 
+## Multi-vendor scope (required)
+
+The product is intended to support printers across manufacturers, including **HP, Canon, Samsung, and Brother**, and must remain open to other manufacturers (for example Epson, Lexmark, Xerox, Kyocera, Ricoh, and Pantum) as verified compatibility is added. These names define the vendor scope, not a promise that every model is already supported.
+
+Support is capability- and protocol-based, not a separate hard-coded implementation for each brand. Where different manufacturers use the same supported print language or standard transport, they should share the same engine. Vendor/model profiles provide only verified identity, capabilities, options, and any required trusted data packages. A model is marked fully supported only after its complete print path has been physically tested.
+
 ## User experience (required)
 1. The user connects a printer (USB/OTG first; network discovery follows).
 2. The app discovers the device and reads its identity and capabilities automatically.
