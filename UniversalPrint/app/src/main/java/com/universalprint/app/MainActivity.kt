@@ -154,7 +154,7 @@ class MainActivity : Activity() {
     private fun showMoreSettings() {
         val items = arrayOf(
             "آزمایش دستی USB",
-            "دریافت خودکار Firmware",
+            "دریافت Firmware پرینتر متصل",
             "واردکردن Firmware از حافظه گوشی",
             "ارسال مجدد Firmware",
             "بررسی فایل PDF",
@@ -229,9 +229,12 @@ class MainActivity : Activity() {
                 append("پروفایل: ${PrinterProfileCatalog.engineLabel(profile.engine)}\n")
                 if (profile.engineOption.isNotBlank()) append("تنظیم موتور: ${profile.engineOption}\n")
                 if (profile.firmware != null) append("Firmware اختصاصی: آماده دریافت از کاتالوگ آنلاین\n")
-                append(if (profile.engine == PrinterProfileCatalog.Engine.FOO2ZJS_HP1020)
-                    "درایور مستقیم USB آماده است.\n"
-                    else "پروفایل شناسایی شد؛ اتصال موتور چاپ این مدل هنوز باید تکمیل و آزمایش شود.\n")
+                append(when (profile.engine) {
+                    PrinterProfileCatalog.Engine.FOO2ZJS_HP1020 -> "درایور مستقیم USB آماده است.\n"
+                    PrinterProfileCatalog.Engine.FOO2ZJS -> "موتور foo2zjs و مسیر USB آماده‌اند؛ چاپ واقعی این مدل باید آزمایش شود.\n"
+                    PrinterProfileCatalog.Engine.FOO2XQX -> "مدل شناسایی شد؛ موتور foo2xqx هنوز در این نسخه نصب نشده است.\n"
+                    else -> "برای این مدل موتور چاپ آماده نیست.\n"
+                })
             } else {
                 append(if (printerClass) "چاپگر USB شناسایی شد؛ درایور مدل هنوز در کاتالوگ تأیید نشده است.\n"
                     else "مدل چاپگر در کاتالوگ شناسایی نشد.\n")
