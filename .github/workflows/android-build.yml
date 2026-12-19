@@ -3,7 +3,7 @@ name: Build Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, feature/0.17.1-print-orientation ]
   pull_request:
     branches: [ main, master ]
 
