@@ -31,7 +31,7 @@
 ## وضعیت فعلی
 
 - HP LaserJet 1020: مسیر فعلی foo2zjs/ZjStream و Firmware اختصاصی در کد موجود است.
-- HP LaserJet P1006: هنوز در این شاخه پشتیبانی‌شده اعلام نمی‌شود. ابتدا باید شناسه USB قطعی، موتور صحیح (خانواده مناسب foo2xqx)، فایل Firmware قانونی و روش انتقال آن از منابع معتبر تأیید و سپس روی سخت‌افزار واقعی آزمایش شوند.
+- HP LaserJet P1006: شناسه USB مرجع `03F0:3E17`، موتور پیشنهادی `foo2xqx` و فایل Firmware مورد انتظار `sihpP1006.dl` است. این موارد در مستندات upstream پروژه OpenPrinting ثبت شده‌اند. در این شاخه فقط شناسایی مدل اضافه شده و وضعیت آن `identified_only` است؛ موتور foo2xqx هنوز در Android ادغام نشده، فایل Firmware هنوز به‌صورت قانونی/قابل توزیع و با hash معتبر به کاتالوگ اضافه نشده و چاپ فیزیکی آزمایش نشده است. منابع: [OpenPrinting INSTALL](https://github.com/OpenPrinting/foo2zjs/blob/main-fixes/INSTALL) و [OpenPrinting USB IDs](https://github.com/OpenPrinting/foo2zjs/blob/main-fixes/hplj10xx.conf).
 - افزودن مدل جدید باید با افزودن پروفایل و ماژول سازگار انجام شود، نه با گسترش شرط‌های پراکنده مخصوص یک مدل در کل برنامه.
 
 ## مراحل اجرایی بعدی
