@@ -39,6 +39,25 @@ object PrinterProfileCatalog {
             productId = 0x2B17,
             model = "HP LaserJet 1020",
             engine = Engine.FOO2ZJS_HP1020
+        ),
+        // Recognition-only profiles: keep the existing 1020 print pipeline untouched.
+        Profile(
+            vendorId = 0x03F0,
+            productId = 0x3E17,
+            model = "HP LaserJet P1006",
+            engine = Engine.UNSUPPORTED
+        ),
+        Profile(
+            vendorId = 0x03F0,
+            productId = 0x5D17,
+            model = "HP LaserJet P2035",
+            engine = Engine.UNSUPPORTED
+        ),
+        Profile(
+            vendorId = 0x03F0,
+            productId = 0x002A,
+            model = "HP LaserJet Pro P1102",
+            engine = Engine.UNSUPPORTED
         )
     )
 
