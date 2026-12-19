@@ -129,7 +129,7 @@ class UsbPrinterManager(context: Context) {
     fun sendZjStream(device: UsbDevice, file: File, onProgress: (Long) -> Unit): String {
         val profile = PrinterProfileCatalog.find(device)
             ?: return "برای این پرینتر پروفایل تأییدشده‌ای وجود ندارد؛ ارسال متوقف شد."
-        if (profile.engine !in setOf(PrinterProfileCatalog.Engine.FOO2ZJS_HP1020, PrinterProfileCatalog.Engine.FOO2ZJS))
+        if (profile.engine !in setOf(PrinterProfileCatalog.Engine.FOO2ZJS_HP1020, PrinterProfileCatalog.Engine.FOO2ZJS, PrinterProfileCatalog.Engine.FOO2XQX))
             return "موتور ZjStream برای این مدل تأیید نشده است."
         if (!file.isFile || file.length() <= 0L)
             return "فایل ZjStream خالی یا نامعتبر است."
