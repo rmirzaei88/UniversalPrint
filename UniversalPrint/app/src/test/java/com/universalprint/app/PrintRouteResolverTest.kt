@@ -66,4 +66,18 @@ class PrintRouteResolverTest {
             request("Canon", emptySet())
         ))
     }
+    @Test
+    fun recognitionOnlyProfilesNeverResolveToAPrintEngine() {
+        val unsupported = PrinterProfileCatalog.Profile(
+            vendorId = 0x04A9, productId = 0x2676, model = "Canon LBP2900",
+            engine = PrinterProfileCatalog.Engine.UNSUPPORTED
+        )
+        val unimplementedPostScript = unsupported.copy(engine = PrinterProfileCatalog.Engine.POSTSCRIPT)
+        val supportedPcl = unsupported.copy(engine = PrinterProfileCatalog.Engine.PCL5E)
+        assertEquals(false, PrintEngineRegistry.canPrint(unsupported))
+        assertEquals(false, PrintEngineRegistry.canPrint(unimplementedPostScript))
+        assertEquals(true, PrintEngineRegistry.canPrint(supportedPcl))
+        assertNull(PrintEngineRegistry.find(PrinterProfileCatalog.Engine.UNSUPPORTED))
+    }
+
 }
