@@ -263,8 +263,9 @@ class MainActivity : Activity() {
                         selectedDeviceId = deviceId
                         if (details.isNotEmpty())
                             status.text = status.text.toString() + "\n\n" + details.joinToString("\n")
+                        val catalogProfile = PrinterProfileCatalog.find(device)
                         if (PrinterCapabilityDetector.supportsPcl5e(deviceId.commandSets) &&
-                            PrinterProfileCatalog.find(device) == null) {
+                            (catalogProfile == null || !PrintEngineRegistry.canPrint(catalogProfile))) {
                             status.text = status.text.toString() +
                                 "\n\nزبان PCL5e توسط خود پرینتر اعلام شد؛ موتور عمومی PCL5e آماده استفاده است."
                         }
