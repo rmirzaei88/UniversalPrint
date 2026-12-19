@@ -5,6 +5,7 @@ plugins {
 
 dependencies {
     implementation("androidx.exifinterface:exifinterface:1.3.7")
+    testImplementation("junit:junit:4.13.2")
 }
 
 android {
@@ -20,8 +21,8 @@ android {
         applicationId = "com.universalprint.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 22
-        versionName = "0.15.3"
+        versionCode = 23
+        versionName = "0.17.0"
         ndk { abiFilters += listOf("arm64-v8a") }
     }
     externalNativeBuild {
