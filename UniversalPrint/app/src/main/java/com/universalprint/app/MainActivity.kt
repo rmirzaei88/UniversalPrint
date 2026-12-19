@@ -934,6 +934,7 @@ class MainActivity : Activity() {
             } else if (requestCode == REQUEST_PDF || requestCode == REQUEST_IMAGE) {
                 selectedPdf = uri
                 selectedImage = requestCode == REQUEST_IMAGE
+                selectedImageCrop = null
                 rasterSummary = null
                 val kind = if (selectedImage) "تصویر" else "PDF"
                 status.text = "$kind انتخاب شد: ${queryDisplayName(uri) ?: uri.lastPathSegment}\nصفحه روی کاغذ A4 و بدون برش تنظیم می‌شود."
