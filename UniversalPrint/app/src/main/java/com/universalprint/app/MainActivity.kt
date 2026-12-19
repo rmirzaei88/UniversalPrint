@@ -672,7 +672,7 @@ class MainActivity : Activity() {
                 if (result.isSuccess) {
                     firmwareDownloaded.add(key)
                     val transfer = result.getOrNull()!!.second
-                    status.text = "Firmware مخصوص ${profile.model} دانلود و SHA-256 آن تأیید شد.\\n$transfer"
+                    status.text = "Firmware مخصوص ${profile.model} دانلود و SHA-256 آن تأیید شد.\n$transfer"
                 } else {
                     status.text = "دریافت Firmware ناموفق بود: ${result.exceptionOrNull()?.message ?: "خطای نامشخص"}"
                 }
