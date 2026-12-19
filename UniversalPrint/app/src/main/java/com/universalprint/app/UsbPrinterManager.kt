@@ -47,13 +47,40 @@ class UsbPrinterManager(context: Context) {
         val hasPrinterClass = (0 until device.interfaceCount).any {
             device.getInterface(it).interfaceClass == USB_CLASS_PRINTER
         }
-        if (outCount == 0 || (!hp && !hasPrinterClass)) return@mapNotNull null
+        // Some USB printers expose vendor-specific (0xFF) interfaces rather
+        // than the standard Printer class. Include these as discovery candidates
+        // for catalog lookup; do not send data until a reviewed profile exists.
+        val hasVendorBulkOut = (0 until device.interfaceCount).any { i ->
+            val intf = device.getInterface(i)
+            intf.interfaceClass == USB_CLASS_VENDOR_SPECIFIC &&
+                (0 until intf.endpointCount).any { e ->
+                    val ep = intf.getEndpoint(e)
+                    ep.type == UsbConstants.USB_ENDPOINT_XFER_BULK &&
+                        ep.direction == UsbConstants.USB_DIR_OUT
+                }
+        }
+        if (outCount == 0 || (!hp && !hasPrinterClass && !hasVendorBulkOut)) return@mapNotNull null
         val name = device.productName?.takeIf { it.isNotBlank() }
             ?: "USB device (%04X:%04X)".format(device.vendorId, device.productId)
         PrinterInfo(device, name, hp, outCount)
     }
 
     fun hasPermission(device: UsbDevice): Boolean = usbManager.hasPermission(device)
+
+    fun isPotentialPrinter(device: UsbDevice): Boolean {
+        if ((0 until device.interfaceCount).any {
+                device.getInterface(it).interfaceClass == USB_CLASS_PRINTER
+            }) return true
+        return (0 until device.interfaceCount).any { i ->
+            val intf = device.getInterface(i)
+            intf.interfaceClass == USB_CLASS_VENDOR_SPECIFIC &&
+                (0 until intf.endpointCount).any { e ->
+                    val ep = intf.getEndpoint(e)
+                    ep.type == UsbConstants.USB_ENDPOINT_XFER_BULK &&
+                        ep.direction == UsbConstants.USB_DIR_OUT
+                }
+        }
+    }
 
     fun open(device: UsbDevice): UsbDeviceConnection? {
         if (!hasPermission(device)) return null
@@ -98,12 +125,24 @@ class UsbPrinterManager(context: Context) {
         }
     }
 
-    /** Sends a completed ZjStream job to the HP 1020 bulk OUT endpoint. */
-    fun sendZjStream(device: UsbDevice, file: File, onProgress: (Long) -> Unit): String {
-        if (device.vendorId != HP_VENDOR_ID || device.productId != HP_LASERJET_1020_PRODUCT_ID)
-            return "ارسال ZjStream فقط برای HP LaserJet 1020 مجاز است."
+    /** Backward-compatible name; routes the selected profile's actual output format over USB. */
+    fun sendZjStream(device: UsbDevice, file: File, onProgress: (Long) -> Unit): String =
+        sendPrintData(device, file, onProgress)
+
+    /** Sends data produced by the selected preinstalled engine through a verified Bulk OUT endpoint. */
+    fun sendPrintData(device: UsbDevice, file: File, onProgress: (Long) -> Unit): String {
+        val profile = PrinterProfileCatalog.find(device)
+            ?: return "برای این پرینتر پروفایل تأییدشده‌ای وجود ندارد؛ ارسال متوقف شد."
+        val descriptor = PrintEngineRegistry.find(profile.engine)
+            ?: return "موتور چاپ این مدل در برنامه نصب نشده است."
         if (!file.isFile || file.length() <= 0L)
-            return "فایل ZjStream خالی یا نامعتبر است."
+            return "فایل خروجی موتور چاپ خالی یا نامعتبر است."
+        if (descriptor.emittedFormat == PrintDataFormat.XQX) {
+            val header = ByteArray(4)
+            val read = FileInputStream(file).use { it.read(header) }
+            if (read != 4 || !header.contentEquals(byteArrayOf(0x2c, 0x58, 0x51, 0x58)))
+                return "سرآیند XQX با خروجی موتور انتخاب‌شده مطابقت ندارد؛ ارسال USB متوقف شد."
+        }
 
         val connection = open(device) ?: return "بازکردن USB ناموفق بود؛ مجوز اتصال را بررسی کنید."
         try {
@@ -136,14 +175,14 @@ class UsbPrinterManager(context: Context) {
                         while (offset < count) {
                             val sent = connection.bulkTransfer(endpoint, buffer, offset, count - offset, 30000)
                             if (sent <= 0)
-                                return "ارسال چاپ پس از $sentTotal بایت متوقف شد (کد $sent). وضعیت چاپگر را بررسی کنید."
+                                return "ارسال داده چاپ پس از $sentTotal بایت متوقف شد (کد $sent). وضعیت چاپگر را بررسی کنید."
                             offset += sent
                             sentTotal += sent
                             onProgress(sentTotal)
                         }
                     }
                 }
-                return "جریان ZjStream به طول $sentTotal بایت از USB ارسال شد؛ این تأیید انتقال است، نه تأیید چاپ فیزیکی."
+                return "داده ${descriptor.emittedFormat} به طول $sentTotal بایت از USB ارسال شد؛ این تأیید انتقال است، نه تأیید چاپ فیزیکی."
             } finally {
                 connection.releaseInterface(intf)
             }
@@ -152,6 +191,57 @@ class UsbPrinterManager(context: Context) {
         }
     }
 
+    /** Sends only a catalog-declared, locally verified firmware asset to its matching USB printer. */
+    fun uploadProfileFirmware(device: UsbDevice, profile: PrinterProfileCatalog.Profile, file: File, onProgress: (Long) -> Unit): String {
+        val current = PrinterProfileCatalog.find(device)
+        if (current == null || current.vendorId != profile.vendorId || current.productId != profile.productId)
+            return "پروفایل با پرینتر متصل مطابقت ندارد؛ ارسال Firmware متوقف شد."
+        val asset = profile.firmware ?: return "برای این مدل Firmware تعریف نشده است."
+        if (file.name != asset.fileName || !file.isFile || file.length() !in asset.minBytes..asset.maxBytes)
+            return "فایل Firmware با مشخصات کاتالوگ مطابقت ندارد."
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(file.readBytes())
+            .joinToString("") { "%02x".format(it) }
+        if (digest != asset.sha256) return "اعتبارسنجی SHA-256 پیش از ارسال ناموفق بود."
+        val connection = open(device) ?: return "مجوز یا اتصال USB در دسترس نیست."
+        try {
+            var chosenInterface: UsbInterface? = null
+            var chosenEndpoint: UsbEndpoint? = null
+            search@ for (i in 0 until device.interfaceCount) {
+                val intf = device.getInterface(i)
+                for (e in 0 until intf.endpointCount) {
+                    val endpoint = intf.getEndpoint(e)
+                    if (endpoint.type == UsbConstants.USB_ENDPOINT_XFER_BULK && endpoint.direction == UsbConstants.USB_DIR_OUT) {
+                        chosenInterface = intf
+                        chosenEndpoint = endpoint
+                        break@search
+                    }
+                }
+            }
+            val intf = chosenInterface ?: return "Bulk OUT برای ارسال Firmware پیدا نشد."
+            val endpoint = chosenEndpoint ?: return "Endpoint خروجی USB پیدا نشد."
+            if (!connection.claimInterface(intf, true)) return "دسترسی به رابط USB ناموفق بود."
+            try {
+                var total = 0L
+                FileInputStream(file).buffered().use { input ->
+                    val buffer = ByteArray(16 * 1024)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        if (count == 0) continue
+                        var offset = 0
+                        while (offset < count) {
+                            val sent = connection.bulkTransfer(endpoint, buffer, offset, count - offset, 30000)
+                            if (sent <= 0) return "ارسال Firmware پس از $total بایت متوقف شد (کد $sent)."
+                            offset += sent
+                            total += sent
+                            onProgress(total)
+                        }
+                    }
+                }
+                return "ارسال Firmware تأییدشده به پایان رسید: $total بایت. آماده‌بودن چاپگر باید با چاپ آزمایشی بررسی شود."
+            } finally { connection.releaseInterface(intf) }
+        } finally { connection.close() }
+    }
     /**
      * Stages and size-checks the complete firmware before touching the printer,
      * then streams it to the HP 1020 Bulk OUT endpoint.
@@ -244,6 +334,7 @@ class UsbPrinterManager(context: Context) {
         const val HP_VENDOR_ID = 0x03F0
         const val HP_LASERJET_1020_PRODUCT_ID = 0x2B17
         private const val USB_CLASS_PRINTER = 7
+        private const val USB_CLASS_VENDOR_SPECIFIC = 0xFF
         private const val MAX_FIRMWARE_BYTES = 8L * 1024L * 1024L
     }
 }

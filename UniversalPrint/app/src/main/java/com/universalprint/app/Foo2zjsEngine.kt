@@ -5,16 +5,17 @@ import java.io.FileInputStream
 
 /**
  * JNI bridge to the OpenPrinting foo2zjs converter.
- * HP LaserJet 1020 parameters are fixed here: -P -z1 -L0, 600 dpi.
+ * Uses only validated model options supplied by the remote printer profile. HP 1020 keeps -z1.
  */
 class Foo2zjsEngine {
-    external fun nativeConvert(inputPath: String, outputPath: String, width: Int, height: Int): Int
+    external fun nativeConvert(inputPath: String, outputPath: String, width: Int, height: Int, modelOption: String): Int
 
-    fun convertPbmToZj(input: File, output: File, width: Int, height: Int) {
+    fun convertPbmToZj(input: File, output: File, width: Int, height: Int, modelOption: String = "-z1") {
+        require(modelOption in setOf("-z1", "-z2", "-z3")) { "تنظیم موتور چاپ مجاز نیست." }
         check(input.isFile && input.length() > 0L) { "فایل PBM معتبر نیست." }
         check(width > 0 && height > 0) { "ابعاد صفحه معتبر نیست." }
         output.parentFile?.mkdirs()
-        val result = nativeConvert(input.absolutePath, output.absolutePath, width, height)
+        val result = nativeConvert(input.absolutePath, output.absolutePath, width, height, modelOption)
         check(result == 0 && output.isFile && output.length() >= ZJ_HEADER.size) {
             "تبدیل PBM به ZjStream ناموفق بود (کد $result)."
         }

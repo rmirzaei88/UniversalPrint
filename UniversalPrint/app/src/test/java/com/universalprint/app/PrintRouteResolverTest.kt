@@ -1,0 +1,58 @@
+package com.universalprint.app
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class PrintRouteResolverTest {
+    private fun request(
+        manufacturer: String,
+        formats: Set<PrintDataFormat>,
+        usb: Boolean = true
+    ) = PrintRouteRequest(
+        identity = PrinterIdentity(0x1234, 0x5678, manufacturer, "Test printer"),
+        capabilities = PrinterCapabilities(
+            acceptedFormats = formats,
+            usbBulkOut = usb,
+            evidence = "unit-test capability fixture"
+        ),
+        inputFormat = PrintDataFormat.PDF
+    )
+
+    @Test
+    fun doesNotAdvertisePclOrPostscriptBeforeConvertersAreShipped() {
+        assertNull(PrintEngineRegistry.find(PrinterProfileCatalog.Engine.PCL))
+        assertNull(PrintEngineRegistry.find(PrinterProfileCatalog.Engine.POSTSCRIPT))
+        assertNull(PrintRouteResolver.resolve(request("HP", setOf(PrintDataFormat.PCL))))
+        assertNull(PrintRouteResolver.resolve(request("Canon", setOf(PrintDataFormat.POSTSCRIPT))))
+    }
+
+    @Test
+    fun foo2xqxProducesDistinctXqxFormatAndResolvesOnlyForXqxPrinters() {
+        val descriptor = PrintEngineRegistry.find(PrinterProfileCatalog.Engine.FOO2XQX)
+        assertEquals(PrintDataFormat.XQX, descriptor?.emittedFormat)
+        val route = PrintRouteResolver.resolve(request("HP", setOf(PrintDataFormat.XQX)))
+        assertEquals(PrinterProfileCatalog.Engine.FOO2XQX, route?.engine)
+        assertEquals(PrintDataFormat.XQX, route?.outputFormat)
+    }
+
+    @Test
+    fun acceptsSuccessfulUsbTransferForEveryImplementedEngineFormat() {
+        assertEquals(true, PrintTransferStatus.isSuccessful("داده XQX به طول 120 بایت از USB ارسال شد"))
+        assertEquals(true, PrintTransferStatus.isSuccessful("داده ZJSTREAM به طول 120 بایت از USB ارسال شد"))
+        assertEquals(false, PrintTransferStatus.isSuccessful("ارسال داده چاپ پس از 0 بایت متوقف شد"))
+        assertEquals(false, PrintTransferStatus.isSuccessful("هیچ رابط دارای Bulk OUT پیدا نشد"))
+    }
+
+    @Test
+    fun doesNotGuessWhenNoCompatibleLanguageIsAdvertised() {
+        assertNull(PrintRouteResolver.resolve(request("Unknown", emptySet())))
+    }
+
+    @Test
+    fun doesNotSelectUsbEngineWithoutBulkOut() {
+        assertNull(PrintRouteResolver.resolve(
+            request("Canon", setOf(PrintDataFormat.XQX), usb = false)
+        ))
+    }
+}

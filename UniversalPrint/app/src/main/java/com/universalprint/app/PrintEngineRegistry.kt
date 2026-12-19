@@ -1,0 +1,81 @@
+package com.universalprint.app
+
+/** Manufacturer-neutral print routing primitives. Vendor identity is separate from print language. */
+enum class PrintDataFormat { PDF, IMAGE, RASTER, XQX, ZJSTREAM, PCL, POSTSCRIPT, PWG_RASTER, APPLE_RASTER }
+
+data class PrinterIdentity(
+    val vendorId: Int, val productId: Int,
+    val manufacturer: String?, val model: String?, val serialNumber: String? = null
+)
+
+data class PrinterCapabilities(
+    val acceptedFormats: Set<PrintDataFormat>,
+    val usbBulkOut: Boolean,
+    val color: Boolean? = null,
+    val maxDpi: Int? = null,
+    val evidence: String
+)
+
+data class PrintRouteRequest(
+    val identity: PrinterIdentity,
+    val capabilities: PrinterCapabilities,
+    val inputFormat: PrintDataFormat
+)
+
+data class PrintRoute(
+    val engine: PrinterProfileCatalog.Engine,
+    val outputFormat: PrintDataFormat,
+    val reason: String
+)
+
+/** Describes engines reviewed and actually shipped in the APK. */
+data class PrintEngineDescriptor(
+    val id: PrinterProfileCatalog.Engine,
+    val acceptedInputs: Set<PrintDataFormat>,
+    val emittedFormat: PrintDataFormat,
+    val requiredPrinterFormats: Set<PrintDataFormat>,
+    val requiresUsbBulkOut: Boolean
+)
+
+object PrintEngineRegistry {
+    // Only engines with an implemented Android/JNI converter are routable.
+    // PCL and PostScript remain known data formats, but are deliberately excluded
+    // until real raster-to-language converters are shipped and tested.
+    private val descriptors = listOf(
+        PrintEngineDescriptor(PrinterProfileCatalog.Engine.FOO2ZJS_HP1020,
+            setOf(PrintDataFormat.PDF, PrintDataFormat.IMAGE), PrintDataFormat.ZJSTREAM,
+            setOf(PrintDataFormat.ZJSTREAM), true),
+        PrintEngineDescriptor(PrinterProfileCatalog.Engine.FOO2ZJS,
+            setOf(PrintDataFormat.PDF, PrintDataFormat.IMAGE), PrintDataFormat.ZJSTREAM,
+            setOf(PrintDataFormat.ZJSTREAM), true),
+        PrintEngineDescriptor(PrinterProfileCatalog.Engine.FOO2XQX,
+            setOf(PrintDataFormat.PDF, PrintDataFormat.IMAGE), PrintDataFormat.XQX,
+            setOf(PrintDataFormat.XQX), true)
+    )
+
+    fun find(id: PrinterProfileCatalog.Engine): PrintEngineDescriptor? =
+        descriptors.firstOrNull { it.id == id }
+
+    fun all(): List<PrintEngineDescriptor> = descriptors.toList()
+}
+
+/** Chooses only an engine whose input, output language and transport constraints match. */
+object PrintRouteResolver {
+    fun resolve(
+        request: PrintRouteRequest,
+        preferredEngine: PrinterProfileCatalog.Engine? = null
+    ): PrintRoute? {
+        val selected = PrintEngineRegistry.all()
+            .filter { it.acceptedInputs.contains(request.inputFormat) }
+            .filter { !it.requiresUsbBulkOut || request.capabilities.usbBulkOut }
+            .filter { request.capabilities.acceptedFormats.containsAll(it.requiredPrinterFormats) }
+            .sortedByDescending { if (it.id == preferredEngine) 1 else 0 }
+            .firstOrNull() ?: return null
+
+        return PrintRoute(
+            engine = selected.id,
+            outputFormat = selected.emittedFormat,
+            reason = "Printer capabilities match an implemented, preinstalled engine."
+        )
+    }
+}
