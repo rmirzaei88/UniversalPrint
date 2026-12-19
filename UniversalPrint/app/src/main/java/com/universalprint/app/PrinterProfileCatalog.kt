@@ -60,18 +60,24 @@ object PrinterProfileCatalog {
     }
 
     /**
-     * Builds a temporary profile only when the device explicitly reports PCL5/PCL5e.
-     * This does not persist a VID/PID mapping in the remote catalog.
+     * Builds a temporary profile only when the printer explicitly reports a
+     * language for which this APK ships a converter. No VID/PID mapping is persisted.
      */
     fun fromDeviceId(device: UsbDevice, deviceId: UsbPrinterDeviceIdReader.DeviceId): Profile? {
-        if (!PrinterCapabilityDetector.supportsPcl5e(deviceId.commandSets)) return null
+        val formats = PrinterCapabilityDetector.formatsFromCommandSets(deviceId.commandSets)
+        val engine = when {
+            PrintDataFormat.PCL5E in formats -> Engine.PCL5E
+            PrintDataFormat.POSTSCRIPT in formats -> Engine.POSTSCRIPT
+            else -> return null
+        }
+        val fallback = if (engine == Engine.PCL5E) "PCL5e" else "PostScript"
         val model = listOfNotNull(deviceId.manufacturer, deviceId.model)
-            .joinToString(" ").trim().ifBlank { device.productName ?: "IEEE-1284 PCL5e printer" }
+            .joinToString(" ").trim().ifBlank { device.productName ?: "IEEE-1284 $fallback printer" }
         return Profile(
             vendorId = device.vendorId,
             productId = device.productId,
             model = model,
-            engine = Engine.PCL5E,
+            engine = engine,
             source = "ieee1284"
         )
     }
