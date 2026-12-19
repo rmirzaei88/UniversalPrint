@@ -50,7 +50,6 @@ class MainActivity : Activity() {
     private var firmwareTransferredThisSession = false
     private var firmwareUploadInProgress = false
     private val catalogLookupInProgress = mutableSetOf<Int>()
-    private val catalogLookupCompleted = mutableSetOf<Int>()
     private val firmwareDownloadInProgress = mutableSetOf<String>()
     private val firmwareDownloaded = mutableSetOf<String>()
     private val savedFirmwareFile: File by lazy { File(filesDir, "firmware/sihp1020.dl") }
@@ -220,6 +219,7 @@ class MainActivity : Activity() {
         val profile = PrinterProfileCatalog.find(device)
         val hp = profile?.engine == PrinterProfileCatalog.Engine.FOO2ZJS_HP1020
         val printerClass = PrinterProfileCatalog.hasPrinterClass(device)
+        val potentialPrinter = usb.isPotentialPrinter(device)
         val endpoints = usb.inspect(device)
         status.text = buildString {
             append("دستگاه شناسایی شد: ${device.productName ?: "USB Printer"}\n")
@@ -268,15 +268,13 @@ class MainActivity : Activity() {
                 }
             }
         }
-        if (profile == null && printerClass &&
-            device.deviceId !in catalogLookupInProgress && device.deviceId !in catalogLookupCompleted) {
+        if (profile == null && potentialPrinter && device.deviceId !in catalogLookupInProgress) {
             catalogLookupInProgress.add(device.deviceId)
             status.text = status.text.toString() + "\nدر حال بررسی کاتالوگ آنلاین مدل و درایور..."
             worker.execute {
                 PrinterProfileCatalog.refreshFromNetwork()
                 runOnUiThread {
                     catalogLookupInProgress.remove(device.deviceId)
-                    catalogLookupCompleted.add(device.deviceId)
                     if (selectedDevice?.deviceId == device.deviceId) {
                         val refreshed = PrinterProfileCatalog.find(device)
                         if (refreshed != null) showDevice(device)
