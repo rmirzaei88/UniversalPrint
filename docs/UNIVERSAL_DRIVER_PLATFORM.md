@@ -11,6 +11,12 @@ The current 0.16.0 work proves USB discovery, a remote JSON profile list, and se
 
 Adding one P1006 firmware URL would only patch one model and would not solve the product requirement.
 
+## Multi-vendor coverage
+
+The target platform is multi-vendor from the core design onward. Initial vendor scope explicitly includes **HP, Canon, Samsung, and Brother**; the architecture must also allow other manufacturers to be added through verified profiles and existing protocol engines. Vendor names are not equivalent to compatibility: each exact model must be identified, its accepted print languages and transport determined, and any required data/firmware package verified before enabling a print route.
+
+Do not create a separate engine or a hard-coded firmware workflow merely because a printer belongs to a different manufacturer. Reuse an existing engine whenever its declared input format, output language, device constraints, and transport match. Add a reviewed engine implementation only when a genuinely new protocol or rendering capability is required. The catalog should carry verified per-model facts; the generic app core remains manufacturer-neutral.
+
 ## Target runtime flow
 
 Discovery -> identity + capabilities -> route resolver -> engine + package resolver -> document pipeline -> transport -> job result
