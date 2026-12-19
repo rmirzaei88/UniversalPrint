@@ -89,7 +89,6 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
                 Bitmap.createBitmap(decodedImage, 0, 0, decodedImage.width, decodedImage.height, orientationMatrix, true)
                     .also { decodedImage.recycle() }
             }
-            try {
             // HP 1020 feeds A4 in portrait; landscape is rendered as rotated content
             // inside that portrait raster to avoid unsupported wide-page metadata.
             val width = A4_SHORT(dpi)
@@ -98,6 +97,7 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
             val printImage = if (forceLandscape) {
                 Bitmap.createBitmap(image, 0, 0, image.width, image.height, Matrix().apply { setRotate(90f) }, true)
             } else image
+            try {
             val scale = min(width / printImage.width.toFloat(), height / printImage.height.toFloat()) * PHOTO_CONTENT_SCALE
             val drawW = printImage.width * scale
             val drawH = printImage.height * scale
