@@ -911,7 +911,7 @@ class MainActivity : Activity() {
                         runOnUiThread { status.text = "صفحه $sourcePageNumber: $bytes بایت ارسال شد..." }
                     }
                     report.append("صفحه $sourcePageNumber: $sent\n")
-                    if (!sent.startsWith("جریان ZjStream")) break
+                    if (!PrintTransferStatus.isSuccessful(sent)) break
                 }
                 report.toString()
             } catch (e: Exception) {
