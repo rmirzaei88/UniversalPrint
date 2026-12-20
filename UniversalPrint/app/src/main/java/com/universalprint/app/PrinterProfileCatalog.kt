@@ -97,7 +97,7 @@ object PrinterProfileCatalog {
                 readTimeout = 15000
                 setRequestProperty("Accept", "application/json")
                 setRequestProperty("User-Agent", "UniversalPrint-Android")
-                instanceFollowRedirects = false
+                instanceFollowRedirects = true
             }
             if (connection.responseCode != HttpURLConnection.HTTP_OK) return downloadedProfiles.size
             val bytes = connection.inputStream.use { input ->
@@ -177,6 +177,12 @@ object PrinterProfileCatalog {
                 instanceFollowRedirects = false
             }
             require(connection.responseCode == HttpURLConnection.HTTP_OK) { "دریافت Firmware ناموفق بود." }
+            val finalHost = connection.url.host.lowercase()
+            require(finalHost == "github.com" ||
+                finalHost == "release-assets.githubusercontent.com" ||
+                finalHost.endsWith(".githubusercontent.com")) {
+                "مقصد نهایی دریافت Firmware مجاز نیست."
+            }
             var count = 0L
             FileOutputStream(temporary).use { output ->
                 connection.inputStream.use { input ->
