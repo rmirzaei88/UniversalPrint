@@ -95,6 +95,7 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
                 val bottom = (crop.bottom.coerceIn(0f, 1f) * image.height).toInt().coerceIn(top + 1, image.height)
                 Bitmap.createBitmap(image, left, top, right - left, bottom - top)
             } else image
+            try {
             val landscape = forceLandscape ?: (croppedImage.width > croppedImage.height)
             val width = if (portraitFeedLandscape) A4_SHORT(dpi) else if (landscape) A4_LONG(dpi) else A4_SHORT(dpi)
             val height = if (portraitFeedLandscape) A4_LONG(dpi) else if (landscape) A4_SHORT(dpi) else A4_LONG(dpi)
