@@ -213,7 +213,7 @@ object PrinterProfileCatalog {
     }
 
     private const val CATALOG_URL =
-        "https://raw.githubusercontent.com/rmirzaei88/UniversalPrint/main/UniversalPrint/printer-catalog/catalog.json"
+        "https://raw.githubusercontent.com/rmirzaei88/UniversalPrint/feature/0.17.2-p1006-firmware/UniversalPrint/printer-catalog/catalog.json"
     private const val MAX_CATALOG_BYTES = 256 * 1024
     private const val MAX_FIRMWARE_BYTES = 8L * 1024L * 1024L
 }
