@@ -1,0 +1,223 @@
+package com.universalprint.app
+
+import android.hardware.usb.UsbDevice
+import android.hardware.usb.UsbConstants
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+
+/**
+ * Remote, data-only printer catalog.
+ *
+ * New models can be added to catalog.json without changing the Android source.
+ * Only print engines shipped and reviewed in this APK are selectable. Remote
+ * packages are limited to model profiles and firmware/data assets; this class
+ * never downloads executable code.
+ */
+object PrinterProfileCatalog {
+    enum class Engine { FOO2ZJS_HP1020, FOO2ZJS, FOO2XQX, PCL5E, POSTSCRIPT, UNSUPPORTED }
+
+    data class FirmwareAsset(
+        val fileName: String,
+        val url: String,
+        val sha256: String,
+        val minBytes: Long,
+        val maxBytes: Long
+    )
+
+    data class Profile(
+        val vendorId: Int,
+        val productId: Int,
+        val model: String,
+        val engine: Engine,
+        val engineOption: String = "",
+        val firmware: FirmwareAsset? = null,
+        val source: String = "remote"
+    )
+
+    // Keep only the proven 1020 identity in the APK. All other model identities
+    // are delivered by the online catalog so future additions require no APK edit.
+    private val builtIn = listOf(
+        Profile(
+            vendorId = 0x03F0,
+            productId = 0x2B17,
+            model = "HP LaserJet 1020",
+            engine = Engine.FOO2ZJS_HP1020,
+            source = "built-in"
+        )
+    )
+
+    @Volatile private var downloadedProfiles: List<Profile> = emptyList()
+
+    fun find(device: UsbDevice): Profile? {
+        val vid = device.vendorId
+        val pid = device.productId
+        return builtIn.firstOrNull { it.vendorId == vid && it.productId == pid }
+            ?: downloadedProfiles.firstOrNull { it.vendorId == vid && it.productId == pid }
+    }
+
+    /**
+     * Builds a temporary profile only when the printer explicitly reports a
+     * language for which this APK ships a converter. No VID/PID mapping is persisted.
+     */
+    fun fromDeviceId(device: UsbDevice, deviceId: UsbPrinterDeviceIdReader.DeviceId): Profile? {
+        val formats = PrinterCapabilityDetector.formatsFromCommandSets(deviceId.commandSets)
+        val engine = when {
+            PrintDataFormat.PCL5E in formats -> Engine.PCL5E
+            PrintDataFormat.POSTSCRIPT in formats -> Engine.POSTSCRIPT
+            else -> return null
+        }
+        val fallback = if (engine == Engine.PCL5E) "PCL5e" else "PostScript"
+        val model = listOfNotNull(deviceId.manufacturer, deviceId.model)
+            .joinToString(" ").trim().ifBlank { device.productName ?: "IEEE-1284 $fallback printer" }
+        return Profile(
+            vendorId = device.vendorId,
+            productId = device.productId,
+            model = model,
+            engine = engine,
+            source = "ieee1284"
+        )
+    }
+
+    fun hasPrinterClass(device: UsbDevice): Boolean =
+        (0 until device.interfaceCount).any {
+            device.getInterface(it).interfaceClass == UsbConstants.USB_CLASS_PRINTER
+        }
+
+    @Synchronized
+    fun refreshFromNetwork(): Int {
+        var connection: HttpURLConnection? = null
+        try {
+            connection = (URL(CATALOG_URL).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 10000
+                readTimeout = 15000
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("User-Agent", "UniversalPrint-Android")
+                instanceFollowRedirects = false
+            }
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) return downloadedProfiles.size
+            val bytes = connection.inputStream.use { input ->
+                val output = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    require(total <= MAX_CATALOG_BYTES) { "Catalog is too large" }
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray()
+            }
+            val root = JSONObject(String(bytes, Charsets.UTF_8))
+            require(root.optInt("schemaVersion") == 1) { "Unsupported catalog schema" }
+            val entries = root.optJSONArray("profiles") ?: return downloadedProfiles.size
+            val parsed = mutableListOf<Profile>()
+            for (i in 0 until entries.length()) {
+                val item = entries.optJSONObject(i) ?: continue
+                val vid = item.optInt("vendorId", -1)
+                val pid = item.optInt("productId", -1)
+                val model = item.optString("model").trim()
+                val engine = when (item.optString("engine")) {
+                    "FOO2ZJS_HP1020" -> Engine.FOO2ZJS_HP1020
+                    "FOO2ZJS" -> Engine.FOO2ZJS
+                    "FOO2XQX" -> Engine.FOO2XQX
+                    "PCL5E" -> Engine.PCL5E
+                    "POSTSCRIPT" -> Engine.POSTSCRIPT
+                    "UNSUPPORTED" -> Engine.UNSUPPORTED
+                    else -> continue
+                }
+                // UNSUPPORTED is a deliberate recognition-only profile. It
+                // identifies the exact printer but cannot enable printing.
+                if (vid !in 0..0xFFFF || pid !in 0..0xFFFF || model.isBlank() ||
+                    engine == Engine.FOO2ZJS_HP1020) continue
+
+                val option = item.optString("engineOption").take(32)
+                val firmwareJson = item.optJSONObject("firmware")
+                val firmware = if (firmwareJson == null) null else {
+                    val fileName = firmwareJson.optString("fileName")
+                    val url = firmwareJson.optString("url")
+                    val digest = firmwareJson.optString("sha256").lowercase()
+                    val min = firmwareJson.optLong("minBytes", -1)
+                    val max = firmwareJson.optLong("maxBytes", -1)
+                    if (!fileName.matches(Regex("[A-Za-z0-9._-]{1,100}")) ||
+                        !url.startsWith("https://") ||
+                        !digest.matches(Regex("[0-9a-f]{64}")) ||
+                        min <= 0 || max < min || max > MAX_FIRMWARE_BYTES) continue
+                    FirmwareAsset(fileName, url, digest, min, max)
+                }
+                if (builtIn.any { it.vendorId == vid && it.productId == pid }) continue
+                parsed += Profile(vid, pid, model, engine, option, firmware, "remote")
+            }
+            downloadedProfiles = parsed.distinctBy { it.vendorId to it.productId }
+        } catch (_: Exception) {
+            // Preserve the last valid catalog if the network is unavailable.
+        } finally {
+            connection?.disconnect()
+        }
+        return downloadedProfiles.size
+    }
+
+    /** Downloads only catalog-declared firmware, then verifies size and SHA-256. */
+    fun downloadFirmware(profile: Profile, directory: File): File {
+        val asset = requireNotNull(profile.firmware) { "این مدل Firmware دانلودی ندارد." }
+        require(asset.url.startsWith("https://")) { "آدرس Firmware امن نیست." }
+        if (!directory.exists() && !directory.mkdirs()) error("ساخت پوشه Firmware ناموفق بود.")
+        val destination = File(directory, asset.fileName)
+        val temporary = File(directory, asset.fileName + ".part")
+        var connection: HttpURLConnection? = null
+        try {
+            connection = (URL(asset.url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 15000
+                readTimeout = 30000
+                instanceFollowRedirects = true
+            }
+            require(connection.responseCode == HttpURLConnection.HTTP_OK) { "دریافت Firmware ناموفق بود." }
+            val finalHost = connection.url.host.lowercase()
+            require(finalHost == "github.com" || finalHost.endsWith(".githubusercontent.com")) {
+                "مقصد نهایی دریافت Firmware مجاز نیست."
+            }
+            var count = 0L
+            FileOutputStream(temporary).use { output ->
+                connection.inputStream.use { input ->
+                    val buffer = ByteArray(8192)
+                    while (true) {
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        count += n
+                        require(count <= asset.maxBytes) { "حجم Firmware بیش از حد مجاز است." }
+                        output.write(buffer, 0, n)
+                    }
+                }
+            }
+            require(count in asset.minBytes..asset.maxBytes) { "اندازه Firmware معتبر نیست." }
+            val digest = MessageDigest.getInstance("SHA-256")
+                .digest(temporary.readBytes()).joinToString("") { "%02x".format(it) }
+            require(digest == asset.sha256) { "تأیید SHA-256 فایل Firmware ناموفق بود." }
+            if (destination.exists() && !destination.delete()) error("جایگزینی Firmware قبلی ناموفق بود.")
+            check(temporary.renameTo(destination)) { "ذخیره Firmware دانلودشده ناموفق بود." }
+            return destination
+        } finally {
+            connection?.disconnect()
+            temporary.delete()
+        }
+    }
+
+    fun engineLabel(engine: Engine): String = when (engine) {
+        Engine.FOO2ZJS_HP1020 -> "موتور foo2zjs مخصوص HP 1020"
+        Engine.FOO2ZJS -> "موتور foo2zjs"
+        Engine.FOO2XQX -> "موتور foo2xqx"
+        Engine.PCL5E -> "موتور PCL5e"
+        Engine.POSTSCRIPT -> "موتور PostScript"
+        Engine.UNSUPPORTED -> "شناسایی شد؛ موتور چاپ هنوز پشتیبانی نمی‌شود"
+    }
+
+    private const val CATALOG_URL =
+        "https://raw.githubusercontent.com/rmirzaei88/UniversalPrint/main/printer-catalog/catalog.json"
+    private const val MAX_CATALOG_BYTES = 256 * 1024
+    private const val MAX_FIRMWARE_BYTES = 8L * 1024L * 1024L
+}
