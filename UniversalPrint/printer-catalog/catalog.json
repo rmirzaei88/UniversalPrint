@@ -1,7 +1,13 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 8,
+  "catalogVersion": 9,
   "profiles": [
+    {
+      "vendorId": 1008,
+      "productId": 11031,
+      "model": "HP LaserJet 1020",
+      "engine": "FOO2ZJS_HP1020"
+    },
     {
       "vendorId": 1008,
       "productId": 15895,
