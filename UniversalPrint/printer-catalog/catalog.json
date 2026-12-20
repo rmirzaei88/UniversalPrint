@@ -1,12 +1,19 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 6,
+  "catalogVersion": 7,
   "profiles": [
     {
       "vendorId": 1008,
       "productId": 15895,
       "model": "HP LaserJet P1006",
-      "engine": "UNSUPPORTED"
+      "engine": "FOO2XQX",
+      "firmware": {
+        "fileName": "sihpP1006.dl",
+        "url": "https://github.com/Abez-B/bureprint/releases/download/v0.2.1/sihpP1006.dl",
+        "sha256": "b9293c793ea8666b6ea9fd624c2bb1f00ef697c3e710cf1189396442df7ad2a2",
+        "minBytes": 222891,
+        "maxBytes": 222891
+      }
     },
     {
       "vendorId": 1008,
