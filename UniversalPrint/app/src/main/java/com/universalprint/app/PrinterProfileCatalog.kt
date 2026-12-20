@@ -174,9 +174,13 @@ object PrinterProfileCatalog {
             connection = (URL(asset.url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 15000
                 readTimeout = 30000
-                instanceFollowRedirects = false
+                instanceFollowRedirects = true
             }
             require(connection.responseCode == HttpURLConnection.HTTP_OK) { "دریافت Firmware ناموفق بود." }
+            val finalHost = connection.url.host.lowercase()
+            require(finalHost == "github.com" || finalHost.endsWith(".githubusercontent.com")) {
+                "مقصد نهایی دریافت Firmware مجاز نیست."
+            }
             var count = 0L
             FileOutputStream(temporary).use { output ->
                 connection.inputStream.use { input ->
