@@ -182,7 +182,13 @@ object PrinterProfileCatalog {
                 setRequestProperty("Accept", "application/octet-stream")
                 setRequestProperty("User-Agent", "UniversalPrint-Android")
             }
-            require(connection.responseCode == HttpURLConnection.HTTP_OK) { "دریافت Firmware ناموفق بود." }
+            val responseCode = connection.responseCode
+            require(responseCode == HttpURLConnection.HTTP_OK) {
+                "دریافت Firmware ناموفق بود (HTTP $responseCode)."
+            }
+            require(connection.url.protocol.equals("https", ignoreCase = true)) {
+                "انتقال Firmware به اتصال HTTPS امن هدایت نشد."
+            }
             val finalHost = connection.url.host.lowercase()
             require(finalHost == "github.com" ||
                 finalHost == "release-assets.githubusercontent.com" ||
