@@ -174,7 +174,13 @@ object PrinterProfileCatalog {
             connection = (URL(asset.url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 15000
                 readTimeout = 30000
-                instanceFollowRedirects = false
+                // GitHub Release assets respond with HTTP 302 to a signed
+                // release-assets.githubusercontent.com URL. Follow HTTPS redirects,
+                // then validate the final host below before accepting any bytes.
+                instanceFollowRedirects = true
+                useCaches = false
+                setRequestProperty("Accept", "application/octet-stream")
+                setRequestProperty("User-Agent", "UniversalPrint-Android")
             }
             require(connection.responseCode == HttpURLConnection.HTTP_OK) { "دریافت Firmware ناموفق بود." }
             val finalHost = connection.url.host.lowercase()
