@@ -55,8 +55,8 @@ object PrinterProfileCatalog {
     fun find(device: UsbDevice): Profile? {
         val vid = device.vendorId
         val pid = device.productId
-        return builtIn.firstOrNull { it.vendorId == vid && it.productId == pid }
-            ?: downloadedProfiles.firstOrNull { it.vendorId == vid && it.productId == pid }
+        return downloadedProfiles.firstOrNull { it.vendorId == vid && it.productId == pid }
+            ?: builtIn.firstOrNull { it.vendorId == vid && it.productId == pid }
     }
 
     /**
@@ -133,8 +133,7 @@ object PrinterProfileCatalog {
                 }
                 // UNSUPPORTED is a deliberate recognition-only profile. It
                 // identifies the exact printer but cannot enable printing.
-                if (vid !in 0..0xFFFF || pid !in 0..0xFFFF || model.isBlank() ||
-                    engine == Engine.FOO2ZJS_HP1020) continue
+                if (vid !in 0..0xFFFF || pid !in 0..0xFFFF || model.isBlank()) continue
 
                 val option = item.optString("engineOption").take(32)
                 val firmwareJson = item.optJSONObject("firmware")
@@ -150,7 +149,6 @@ object PrinterProfileCatalog {
                         min <= 0 || max < min || max > MAX_FIRMWARE_BYTES) continue
                     FirmwareAsset(fileName, url, digest, min, max)
                 }
-                if (builtIn.any { it.vendorId == vid && it.productId == pid }) continue
                 parsed += Profile(vid, pid, model, engine, option, firmware, "remote")
             }
             downloadedProfiles = parsed.distinctBy { it.vendorId to it.productId }
