@@ -70,9 +70,8 @@ class MainActivity : Activity() {
                     if (granted && device != null) showDevice(device)
                     else status.text = "مجوز اتصال USB داده نشد."
                 }
-                UsbManager.ACTION_USB_DEVICE_ATTACHED -> scanPrinters()
-                UsbManager.ACTION_USB_DEVICE_DETACHED -> {
-                    // P1006-class firmware is volatile: require a fresh upload after every power cycle/reconnect.
+                UsbManager.ACTION_USB_DEVICE_ATTACHED, UsbManager.ACTION_USB_DEVICE_DETACHED -> {
+                    // P1006-class firmware is volatile: require a fresh upload after every USB re-enumeration.
                     firmwareTransferredProfiles.clear()
                     scanPrinters()
                 }
