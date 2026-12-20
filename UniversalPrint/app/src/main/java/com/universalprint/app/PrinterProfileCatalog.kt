@@ -14,7 +14,7 @@ import java.net.URL
  * their VID/PID to a supported engine.
  */
 object PrinterProfileCatalog {
-    enum class Engine { FOO2ZJS_HP1020, PCL, POSTSCRIPT, UNSUPPORTED }
+    enum class Engine { FOO2ZJS_HP1020, FOO2XQX, PCL, POSTSCRIPT, UNSUPPORTED }
 
     data class FirmwareAsset(
         val fileName: String,
@@ -100,6 +100,7 @@ object PrinterProfileCatalog {
                 val model = item.optString("model").trim()
                 val engine = when (item.optString("engine")) {
                     "FOO2ZJS_HP1020" -> Engine.FOO2ZJS_HP1020
+                    "FOO2XQX" -> Engine.FOO2XQX
                     "PCL" -> Engine.PCL
                     "POSTSCRIPT" -> Engine.POSTSCRIPT
                     else -> Engine.UNSUPPORTED
@@ -134,6 +135,7 @@ object PrinterProfileCatalog {
 
     fun engineLabel(engine: Engine): String = when (engine) {
         Engine.FOO2ZJS_HP1020 -> "موتور foo2zjs مخصوص HP 1020"
+        Engine.FOO2XQX -> "موتور foo2xqx؛ مسیر چاپ هنوز تکمیل نشده"
         Engine.PCL -> "درایور PCL"
         Engine.POSTSCRIPT -> "درایور PostScript"
         Engine.UNSUPPORTED -> "بدون درایور تأییدشده"
