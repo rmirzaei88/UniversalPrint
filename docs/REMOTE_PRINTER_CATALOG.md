@@ -66,3 +66,19 @@ A new engine implementation still requires a reviewed app update. The app does n
 - PWG Raster and Apple Raster/URF: detected for diagnostics only; no raster-language encoder is currently shipped.
 
 USB recognition, converter availability, and successful byte transfer are not proof of a physical printed page. Mark a model supported only after a complete print test on that exact model.
+
+
+### Official HPLIP plugin archive research (2026-12)
+
+The current HPLIP binary-plugin package metadata lists version **3.26.10** (published in the FreeBSD ports tree on 2026-12-08) and includes `hp_laserjet_p1006.fw.gz`. The package metadata records the upstream archive as:
+
+- Archive: `hplip-3.26.10-plugin.run`
+- Size: `11,506,038` bytes
+- SHA-256: `7d5478ab8acfd225ca1ad1a8852dbf4bb95422f1a302523876cbefc69ccaf774`
+- Upstream download locations listed by the packaging metadata:
+  - `https://developers.hp.com/sites/default/files/2026-12/hplip-3.26.10-plugin.run`
+  - `https://www.openprinting.org/download/printdriver/auxfiles/HP/plugins/hplip-3.26.10-plugin.run`
+
+This digest is the **archive digest**, not the digest of the P1006 firmware payload. It is recorded by downstream packaging metadata and has not been independently checked against downloaded archive bytes in this development environment. The package is explicitly license-restricted (`HPLIP_PLUGIN`). The archive must not be copied into this repository or redistributed by the app without an appropriate license basis and explicit user acceptance.
+
+This research narrows the next implementation step but does not make P1006 printable: the exact archive bytes, signature/key trust, embedded license text, extraction layout, resulting firmware payload, and whether the payload must be transformed into `sihpP1006.dl` still need validation. Do not treat the gzip filename as proof that decompression alone produces a valid foo2xqx upload image. Until those checks are completed, keep the P1006 catalog profile as `UNSUPPORTED` and do not add a guessed payload digest.
