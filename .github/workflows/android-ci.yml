@@ -9,6 +9,7 @@ on:
     branches:
       - main
       - feature/0.17.0-universal-driver-platform
+      - fix/0.17.5-xqx-pjl-header
 
 jobs:
   android:
