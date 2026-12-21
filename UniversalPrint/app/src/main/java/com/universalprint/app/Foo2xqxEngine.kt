@@ -1,6 +1,7 @@
 package com.universalprint.app
 
 import java.io.File
+import java.io.IOException
 import java.io.RandomAccessFile
 
 private const val XQX_PREAMBLE_SCAN_LIMIT = 64 * 1024
