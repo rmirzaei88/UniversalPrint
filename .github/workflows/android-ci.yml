@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/0.17.1-photo-crop-lighter-preview
+      - feature/0.17.3-p1006-redirect-fix
   push:
     branches:
       - main
