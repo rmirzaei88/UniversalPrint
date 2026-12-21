@@ -56,8 +56,32 @@ class Foo2xqxEngine {
         val scanLength = minOf(output.length(), XQX_PREAMBLE_SCAN_LIMIT.toLong()).toInt()
         val header = ByteArray(scanLength)
         RandomAccessFile(output, "r").use { it.readFully(header) }
-        check(isValidXqxDocumentHeader(header)) {
-            "ساختار فرآیند XQX معتبر نیست."
+        if (!isValidXqxDocumentHeader(header)) {
+            val magic = byteArrayOf(0x2c, 0x58, 0x51, 0x58)
+            val offsets = mutableListOf<Int>()
+            for (i in 0..(header.size - magic.size).coerceAtLeast(-1)) {
+                if (i < 0) break
+                if (header[i] == magic[0] && header[i + 1] == magic[1] &&
+                    header[i + 2] == magic[2] && header[i + 3] == magic[3]) {
+                    offsets += i
+                }
+            }
+            fun u32(at: Int): Long =
+                ((header[at].toLong() and 0xff) shl 24) or
+                ((header[at + 1].toLong() and 0xff) shl 16) or
+                ((header[at + 2].toLong() and 0xff) shl 8) or
+                (header[at + 3].toLong() and 0xff)
+            val parsed = offsets.map { at ->
+                if (at + 12 <= header.size) {
+                    "offset=$at,type=${u32(at + 4)},items=${u32(at + 8)}"
+                } else "offset=$at,truncated"
+            }
+            val prefix = header.take(32).joinToString(" ") { "%02X".format(it.toInt() and 0xff) }
+            throw IOException(
+                "XQX خروجی نامعتبر: size=${output.length()}B; " +
+                    "magic=${if (offsets.isEmpty()) "missing" else parsed.joinToString("|")}; " +
+                    "prefix32=$prefix"
+            )
         }
     }
 
