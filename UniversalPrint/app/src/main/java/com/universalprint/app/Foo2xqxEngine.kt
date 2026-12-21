@@ -1,22 +1,18 @@
 package com.universalprint.app
 
 import java.io.File
+import java.io.RandomAccessFile
+
+private const val XQX_PREAMBLE_SCAN_LIMIT = 64 * 1024
 
 /**
- * Validates the actual document preamble emitted by OpenPrinting foo2xqx:
- * PJL UEL + ",XQX" + XQX_START_DOC chunk header.
- *
- * The PJL prefix is 9 bytes and the XQX signature is 4 bytes, so the first
- * chunk header starts at byte offset 13 (not at the beginning of the file).
+ * foo2xqx-wrapper writes a variable-length PJL preamble before the XQX stream.
+ * xqxdecode scans past those PJL records and then reads the ,XQX magic.
+ * Therefore the magic is NOT required to be at byte zero or byte 9/13.
  */
 internal fun isValidXqxDocumentHeader(data: ByteArray): Boolean {
-    val pjlAndXqx = byteArrayOf(
-        0x1b, 0x25, 0x2d, 0x31, 0x32, 0x33, 0x34, 0x35, 0x58,
-        0x2c, 0x58, 0x51, 0x58
-    )
-    val chunkOffset = pjlAndXqx.size
-    if (data.size < chunkOffset + 8) return false
-    if (!data.copyOfRange(0, chunkOffset).contentEquals(pjlAndXqx)) return false
+    val magic = byteArrayOf(0x2c, 0x58, 0x51, 0x58) // ",XQX"
+    if (data.size < magic.size + 8) return false
 
     fun readBigEndianUInt32(offset: Int): Long =
         ((data[offset].toLong() and 0xff) shl 24) or
@@ -24,14 +20,26 @@ internal fun isValidXqxDocumentHeader(data: ByteArray): Boolean {
         ((data[offset + 2].toLong() and 0xff) shl 8) or
         (data[offset + 3].toLong() and 0xff)
 
-    val chunkType = readBigEndianUInt32(chunkOffset)
-    val itemCount = readBigEndianUInt32(chunkOffset + 4)
+    val lastOffset = minOf(data.size - magic.size - 8, XQX_PREAMBLE_SCAN_LIMIT - magic.size - 8)
+    for (offset in 0..lastOffset) {
+        var matches = true
+        for (i in magic.indices) {
+            if (data[offset + i] != magic[i]) {
+                matches = false
+                break
+            }
+        }
+        if (!matches) continue
 
-    // xqx.h: XQX_START_DOC = 1; foo2xqx start_doc() writes 7 items.
-    return chunkType == 1L && itemCount == 7L
+        val chunkOffset = offset + magic.size
+        val chunkType = readBigEndianUInt32(chunkOffset)
+        val itemCount = readBigEndianUInt32(chunkOffset + 4)
+        if (chunkType == 1L && itemCount == 7L) return true
+    }
+    return false
 }
 
-/** Android JNI bridge to the upstream OpenPrinting foo2xqx converter. */
+/** Android JNI bridge to the upstream OpenPrinting foo2xqx raster-to-XQX converter. */
 class Foo2xqxEngine {
     external fun nativeConvert(inputPath: String, outputPath: String, width: Int, height: Int): Int
 
@@ -44,9 +52,12 @@ class Foo2xqxEngine {
             "تبدیل PBM به XQX ناموفق بود (کد $result)."
         }
 
-        val header = output.inputStream().use { it.readBytes().copyOfRange(0, minOf(output.length(), 64L).toInt()) }
+        // Inspect only the preamble; do not load a potentially huge raster job into RAM.
+        val scanLength = minOf(output.length(), XQX_PREAMBLE_SCAN_LIMIT.toLong()).toInt()
+        val header = ByteArray(scanLength)
+        RandomAccessFile(output, "r").use { it.readFully(header) }
         check(isValidXqxDocumentHeader(header)) {
-            "ساختار سرآیند XQX معتبر نیست."
+            "ساختار فرآیند XQX معتبر نیست."
         }
     }
 
