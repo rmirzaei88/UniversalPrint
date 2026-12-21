@@ -149,10 +149,19 @@ class UsbPrinterManager(context: Context) {
         if (!file.isFile || file.length() <= 0L)
             return "فایل خروجی موتور چاپ خالی یا نامعتبر است."
         if (descriptor.emittedFormat == PrintDataFormat.XQX) {
-            val header = ByteArray(4)
-            val read = FileInputStream(file).use { it.read(header) }
-            if (read != 4 || !header.contentEquals(byteArrayOf(0x2c, 0x58, 0x51, 0x58)))
-                return "سرآیند XQX با خروجی موتور انتخاب‌شده مطابقت ندارد؛ ارسال USB متوقف شد."
+            // foo2xqx emits a variable-length PJL preamble before the ,XQX chunk.
+            // Reuse the same structural validator as the converter; checking byte 0
+            // rejects every valid stream whose PJL preamble is present.
+            val scanLength = minOf(file.length(), 64L * 1024L).toInt()
+            if (scanLength < 12) return "سرآیند XQX ناقص است؛ ارسال USB متوقف شد."
+            val header = ByteArray(scanLength)
+            try {
+                java.io.RandomAccessFile(file, "r").use { it.readFully(header) }
+            } catch (e: java.io.IOException) {
+                return "خواندن سرآیند XQX ناموفق بود: ${e.message ?: "خطای ورودی/خروجی"}"
+            }
+            if (!isValidXqxDocumentHeader(header))
+                return "ساختار XQX خروجی موتور معتبر نیست؛ امضای ,XQX و سربرگ شروع سند بررسی نشدند."
         }
         if (descriptor.emittedFormat == PrintDataFormat.POSTSCRIPT) {
             val header = ByteArray(11)
