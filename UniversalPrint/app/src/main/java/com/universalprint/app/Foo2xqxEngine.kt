@@ -14,10 +14,21 @@ class Foo2xqxEngine {
         check(result == 0 && output.isFile && output.length() > 32L) {
             "تبدیل PBM به XQX ناموفق بود (کد $result)."
         }
-        val header = ByteArray(4)
+
+        // foo2xqx writes XQX chunks, not the ASCII string ",XQX".
+        // The first 8 bytes are two big-endian DWORDs: chunk type and item count.
+        val header = ByteArray(8)
         val count = output.inputStream().use { it.read(header) }
-        check(count == 4 && header.contentEquals(byteArrayOf(0x2c, 0x58, 0x51, 0x58))) {
-            "سرآیند XQX معتبر نیست."
+        fun readBigEndianInt(offset: Int): Long =
+            ((header[offset].toLong() and 0xff) shl 24) or
+            ((header[offset + 1].toLong() and 0xff) shl 16) or
+            ((header[offset + 2].toLong() and 0xff) shl 8) or
+            (header[offset + 3].toLong() and 0xff)
+
+        val chunkType = if (count == 8) readBigEndianInt(0) else -1L
+        val itemCount = if (count == 8) readBigEndianInt(4) else -1L
+        check(chunkType == 1L && itemCount in 1L..64L) {
+            "ساختار سرآیند XQX معتبر نیست."
         }
     }
 
