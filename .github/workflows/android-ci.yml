@@ -5,10 +5,12 @@ on:
     branches:
       - main
       - feature/0.17.1-photo-crop-lighter-preview
+      - feature/0.17.3-p1006-redirect-fix
   push:
     branches:
       - main
       - feature/0.17.0-universal-driver-platform
+      - fix/0.17.5-xqx-pjl-header
 
 jobs:
   android:

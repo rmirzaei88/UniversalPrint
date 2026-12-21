@@ -3,9 +3,9 @@ name: Build Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [ main, master, feature/0.17.1-print-orientation, feature/0.17.1-photo-crop-lighter-preview, feature/0.17.2-p1006-firmware ]
+    branches: [ main, master, feature/0.17.1-print-orientation, feature/0.17.1-photo-crop-lighter-preview, feature/0.17.2-p1006-firmware, feature/0.17.4-p1006-xqx-fix, fix/0.17.5-xqx-pjl-header ]
   pull_request:
-    branches: [ main, master ]
+    branches: [ main, master, feature/0.17.3-p1006-redirect-fix ]
 
 permissions:
   contents: read
@@ -39,7 +39,7 @@ jobs:
       - name: Validate and build debug APK
         working-directory: UniversalPrint
         run: gradle --no-daemon --stacktrace clean assembleDebug
-      - name: Verify APK native engine
+      - name: Verify APK native engines
         working-directory: UniversalPrint
         shell: bash
         run: |
@@ -47,9 +47,14 @@ jobs:
           test -s "$APK"
           unzip -t "$APK"
           unzip -p "$APK" lib/arm64-v8a/libfoo2zjs.so > /tmp/libfoo2zjs.so
-          test "$(od -An -tx1 -N4 /tmp/libfoo2zjs.so | tr -d ' \\n')" = "7f454c46"
+          unzip -p "$APK" lib/arm64-v8a/libfoo2xqx.so > /tmp/libfoo2xqx.so
+          for LIB in /tmp/libfoo2zjs.so /tmp/libfoo2xqx.so; do
+            test "$(od -An -tx1 -N4 "$LIB" | tr -d ' \\n')" = "7f454c46"
+          done
           strings /tmp/libfoo2zjs.so | grep -q 'Java_com_universalprint_app_Foo2zjsEngine_nativeConvert'
           strings /tmp/libfoo2zjs.so | grep -q 'foo2zjs_main'
+          strings /tmp/libfoo2xqx.so | grep -q 'Java_com_universalprint_app_Foo2xqxEngine_nativeConvert'
+          strings /tmp/libfoo2xqx.so | grep -q 'foo2xqx_main'
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
