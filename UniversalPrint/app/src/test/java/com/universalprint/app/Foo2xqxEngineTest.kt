@@ -5,48 +5,53 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class Foo2xqxEngineTest {
-    private val prefix = byteArrayOf(
-        0x1b, 0x25, 0x2d, 0x31, 0x32, 0x33, 0x34, 0x35, 0x58,
-        0x2c, 0x58, 0x51, 0x58
-    )
-
-    private fun documentHeader(chunkType: Int = 1, itemCount: Int = 7): ByteArray {
-        val bytes = prefix + ByteArray(8)
-        fun putBigEndian(offset: Int, value: Int) {
-            bytes[offset] = (value ushr 24).toByte()
-            bytes[offset + 1] = (value ushr 16).toByte()
-            bytes[offset + 2] = (value ushr 8).toByte()
-            bytes[offset + 3] = value.toByte()
+    private fun documentAt(offset: Int, chunkType: Int = 1, itemCount: Int = 7): ByteArray {
+        val bytes = ByteArray(offset + 12)
+        for (i in 0 until offset) bytes[i] = 0x20
+        bytes[offset] = 0x2c
+        bytes[offset + 1] = 0x58
+        bytes[offset + 2] = 0x51
+        bytes[offset + 3] = 0x58
+        fun putBigEndian(at: Int, value: Int) {
+            bytes[at] = (value ushr 24).toByte()
+            bytes[at + 1] = (value ushr 16).toByte()
+            bytes[at + 2] = (value ushr 8).toByte()
+            bytes[at + 3] = value.toByte()
         }
-        putBigEndian(prefix.size, chunkType)
-        putBigEndian(prefix.size + 4, itemCount)
+        putBigEndian(offset + 4, chunkType)
+        putBigEndian(offset + 8, itemCount)
         return bytes
     }
 
-    @Test fun acceptsRealFoo2xqxPjlAndStartDocHeader() {
-        assertTrue(isValidXqxDocumentHeader(documentHeader()))
+    @Test fun acceptsXqxImmediatelyAfterPjlUel() {
+        assertTrue(isValidXqxDocumentHeader(documentAt(9)))
     }
 
-    @Test fun rejectsOldAssumptionThatXqxStartsAtByteZero() {
-        val oldStyle = byteArrayOf(0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x07)
-        assertFalse(isValidXqxDocumentHeader(oldStyle))
+    @Test fun acceptsDocumentedXqxOffsetAfterPjlJobHeader() {
+        assertTrue(isValidXqxDocumentHeader(documentAt(0x10c)))
+    }
+
+    @Test fun acceptsLongVariablePjlHeaderWithinScanLimit() {
+        assertTrue(isValidXqxDocumentHeader(documentAt(4096)))
+    }
+
+    @Test fun rejectsXqxBeyondPreambleScanLimit() {
+        assertFalse(isValidXqxDocumentHeader(documentAt(64 * 1024)))
+    }
+
+    @Test fun rejectsMissingXqxMagic() {
+        assertFalse(isValidXqxDocumentHeader(ByteArray(512) { 0x20 }))
     }
 
     @Test fun rejectsWrongChunkType() {
-        assertFalse(isValidXqxDocumentHeader(documentHeader(chunkType = 3)))
+        assertFalse(isValidXqxDocumentHeader(documentAt(268, chunkType = 3)))
     }
 
     @Test fun rejectsWrongStartDocItemCount() {
-        assertFalse(isValidXqxDocumentHeader(documentHeader(itemCount = 6)))
+        assertFalse(isValidXqxDocumentHeader(documentAt(268, itemCount = 6)))
     }
 
     @Test fun rejectsTruncatedHeader() {
-        assertFalse(isValidXqxDocumentHeader(prefix + byteArrayOf(0, 0, 0, 1)))
-    }
-
-    @Test fun rejectsWrongPjlOrXqxSignature() {
-        val invalid = documentHeader()
-        invalid[9] = 0x00
-        assertFalse(isValidXqxDocumentHeader(invalid))
+        assertFalse(isValidXqxDocumentHeader(byteArrayOf(0x2c, 0x58, 0x51, 0x58, 0, 0, 0, 1)))
     }
 }
