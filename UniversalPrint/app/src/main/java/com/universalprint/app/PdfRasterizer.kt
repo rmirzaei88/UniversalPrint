@@ -23,7 +23,7 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
     data class PageRaster(val file: File, val width: Int, val height: Int, val bytes: Long)
     data class Result(val pages: List<PageRaster>, val dpi: Int)
 
-    fun rasterize(uri: Uri, dpi: Int = 600, firstPage: Int = 1, lastPage: Int = Int.MAX_VALUE): Result {
+    fun rasterize(uri: Uri, dpi: Int = 600, firstPage: Int = 1, lastPage: Int = Int.MAX_VALUE, forceLandscape: Boolean = false): Result {
         require(dpi in 150..600) { "DPI پشتیبانی نمی‌شود." }
         val descriptor = resolver.openFileDescriptor(uri, "r")
             ?: throw IllegalArgumentException("باز کردن PDF ناموفق بود.")
@@ -36,11 +36,12 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
                 val results = mutableListOf<PageRaster>()
                 for (pageNumber in firstPage..endPage) {
                     renderer.openPage(pageNumber - 1).use { page ->
-                        val landscape = page.width > page.height
-                        val width = if (landscape) A4_LONG(dpi) else A4_SHORT(dpi)
-                        val height = if (landscape) A4_SHORT(dpi) else A4_LONG(dpi)
+                        // Keep the physical raster in the HP 1020's supported portrait feed.
+                        // Landscape means rotate the page content, not request a wider media size.
+                        val width = A4_SHORT(dpi)
+                        val height = A4_LONG(dpi)
                         val file = File(outputDir, "page-$pageNumber.pbm")
-                        renderPageToPbm(page, file, width, height)
+                        renderPageToPbm(page, file, width, height, forceLandscape)
                         results += PageRaster(file, width, height, file.length())
                     }
                 }
@@ -52,7 +53,7 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
     }
 
     /** Decodes a photo safely and places it, without cropping, on a white A4 page. */
-    fun rasterizeImage(uri: Uri, dpi: Int = 600): Result {
+    fun rasterizeImage(uri: Uri, dpi: Int = 600, forceLandscape: Boolean = false): Result {
         require(dpi in 150..600) { "DPI پشتیبانی نمی‌شود." }
         // Some Android document/photo providers expose a short-lived stream. Copy once
         // to app cache, then decode the same stable local file for both bounds and pixels.
@@ -88,14 +89,18 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
                 Bitmap.createBitmap(decodedImage, 0, 0, decodedImage.width, decodedImage.height, orientationMatrix, true)
                     .also { decodedImage.recycle() }
             }
-            try {
-            val landscape = image.width > image.height
-            val width = if (landscape) A4_LONG(dpi) else A4_SHORT(dpi)
-            val height = if (landscape) A4_SHORT(dpi) else A4_LONG(dpi)
+            // HP 1020 feeds A4 in portrait; landscape is rendered as rotated content
+            // inside that portrait raster to avoid unsupported wide-page metadata.
+            val width = A4_SHORT(dpi)
+            val height = A4_LONG(dpi)
             require(width.toLong() * height.toLong() <= MAX_PIXELS) { "ابعاد صفحه بیش از حد بزرگ است." }
-            val scale = min(width / image.width.toFloat(), height / image.height.toFloat()) * PHOTO_CONTENT_SCALE
-            val drawW = image.width * scale
-            val drawH = image.height * scale
+            val printImage = if (forceLandscape) {
+                Bitmap.createBitmap(image, 0, 0, image.width, image.height, Matrix().apply { setRotate(90f) }, true)
+            } else image
+            try {
+            val scale = min(width / printImage.width.toFloat(), height / printImage.height.toFloat()) * PHOTO_CONTENT_SCALE
+            val drawW = printImage.width * scale
+            val drawH = printImage.height * scale
             val left = (width - drawW) / 2f
             val top = (height - drawH) / 2f
             val outputDir = prepareOutputDir()
@@ -110,7 +115,7 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
                         band.eraseColor(Color.WHITE)
                         val canvas = Canvas(band)
                         canvas.translate(0f, -y.toFloat())
-                        canvas.drawBitmap(image, null, RectF(left, top, left + drawW, top + drawH),
+                        canvas.drawBitmap(printImage, null, RectF(left, top, left + drawW, top + drawH),
                             Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
                         writeBand(out, band)
                     } finally { band.recycle() }
@@ -118,17 +123,24 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
                 }
             }
             return Result(listOf(PageRaster(file, width, height, file.length())), dpi)
-        } finally { image.recycle() }
+        } finally {
+            if (printImage !== image) printImage.recycle()
+            image.recycle()
+        }
         } finally {
             sourceFile.delete()
         }
     }
 
-    private fun renderPageToPbm(page: PdfRenderer.Page, file: File, width: Int, height: Int) {
+    private fun renderPageToPbm(page: PdfRenderer.Page, file: File, width: Int, height: Int, forceLandscape: Boolean) {
         require(width.toLong() * height.toLong() <= MAX_PIXELS) { "صفحه در وضوح انتخاب‌شده بیش از حد بزرگ است." }
-        val scale = min(width / page.width.toFloat(), height / page.height.toFloat()) * PAGE_CONTENT_SCALE
-        val contentW = page.width * scale
-        val contentH = page.height * scale
+        // Rotate the PDF page into a portrait raster. The paper remains portrait-fed,
+        // while turning the sheet sideways presents the content in landscape orientation.
+        val sourceWidth = if (forceLandscape) page.height.toFloat() else page.width.toFloat()
+        val sourceHeight = if (forceLandscape) page.width.toFloat() else page.height.toFloat()
+        val scale = min(width / sourceWidth, height / sourceHeight) * PAGE_CONTENT_SCALE
+        val contentW = sourceWidth * scale
+        val contentH = sourceHeight * scale
         val offsetX = (width - contentW) / 2f
         val offsetY = (height - contentH) / 2f
         FileOutputStream(file).buffered().use { out ->
@@ -139,9 +151,19 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
                 val bitmap = Bitmap.createBitmap(width, bandHeight, Bitmap.Config.ARGB_8888)
                 try {
                     bitmap.eraseColor(Color.WHITE)
-                    val matrix = Matrix().apply {
-                        setScale(scale, scale)
-                        postTranslate(offsetX, offsetY - top)
+                    val matrix = if (forceLandscape) {
+                        Matrix().apply {
+                            setValues(floatArrayOf(
+                                0f, -scale, offsetX + page.height * scale,
+                                scale, 0f, offsetY - top,
+                                0f, 0f, 1f
+                            ))
+                        }
+                    } else {
+                        Matrix().apply {
+                            setScale(scale, scale)
+                            postTranslate(offsetX, offsetY - top)
+                        }
                     }
                     page.render(bitmap, Rect(0, 0, width, bandHeight), matrix,
                         PdfRenderer.Page.RENDER_MODE_FOR_PRINT)

@@ -113,7 +113,7 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(-1, dp(50)))
         header.addView(TextView(this).apply { text = "UNIVERSAL PRINT"; textSize = 13f; letterSpacing = 0.18f; gravity = Gravity.CENTER; setTextColor(android.graphics.Color.rgb(175, 218, 241)) })
         header.addView(TextView(this).apply { text = "چاپ مستقیم از گوشی"; textSize = 22f; gravity = Gravity.CENTER; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(android.graphics.Color.WHITE); setPadding(0, dp(7), 0, dp(4)) })
-        header.addView(TextView(this).apply { text = "نسخه 0.15.2  •  چاپ PDF و عکس"; textSize = 12f; gravity = Gravity.CENTER; setTextColor(android.graphics.Color.rgb(221, 235, 246)) })
+        header.addView(TextView(this).apply { text = "نسخه 0.15.5  •  چاپ PDF و عکس"; textSize = 12f; gravity = Gravity.CENTER; setTextColor(android.graphics.Color.rgb(221, 235, 246)) })
         page.addView(header, LinearLayout.LayoutParams(-1, -2))
         val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(14)); background = rounded(android.graphics.Color.WHITE, 20, android.graphics.Color.rgb(226, 233, 241)) }
         card.addView(TextView(this).apply { text = "وضعیت دستگاه"; textSize = 15f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(android.graphics.Color.rgb(37, 54, 75)) })
@@ -340,6 +340,26 @@ class MainActivity : Activity() {
             setTextColor(android.graphics.Color.rgb(35, 75, 105))
         }
         val selectedPages = linkedSetOf<Int>()
+        // 0.15.4: keep Portrait as the default for the HP 1020 legacy path.
+        var selectedLandscape = false
+        val orientationChoice = android.widget.RadioGroup(this).apply {
+            orientation = android.widget.RadioGroup.HORIZONTAL
+            gravity = Gravity.CENTER
+            addView(android.widget.RadioButton(this@MainActivity).apply {
+                id = 1
+                text = "افقی  Landscape"
+                textSize = 13f
+                buttonTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb(28, 91, 137))
+            })
+            addView(android.widget.RadioButton(this@MainActivity).apply {
+                id = 2
+                text = "عمودی  Portrait"
+                textSize = 13f
+                buttonTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb(28, 91, 137))
+            })
+            check(2)
+            setOnCheckedChangeListener { _, checkedId -> selectedLandscape = checkedId == 1 }
+        }
         var currentPage = 1
         var renderRequest = 0
         lateinit var renderPage: (Int) -> Unit
@@ -416,6 +436,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(10), dp(12), dp(8))
             addView(pageLabel, LinearLayout.LayoutParams(-1, dp(30)))
+            addView(orientationChoice, LinearLayout.LayoutParams(-1, dp(44)))
             addView(image, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(pageNavigation, LinearLayout.LayoutParams(-1, dp(48)))
             addView(selectCurrent, LinearLayout.LayoutParams(-1, dp(42)))
@@ -498,7 +519,7 @@ class MainActivity : Activity() {
                 return@setOnClickListener
             }
             dialog.dismiss()
-            printHp1020UsbPages(pages)
+            printHp1020UsbPages(pages, selectedLandscape)
         }
         dialog.setOnShowListener { renderPage(1) }
         dialog.show()
@@ -763,7 +784,7 @@ class MainActivity : Activity() {
         printHp1020UsbPages((firstPage..minOf(lastPage, pageCount)).toList())
     }
 
-    private fun printHp1020UsbPages(pages: List<Int>) {
+    private fun printHp1020UsbPages(pages: List<Int>, forceLandscape: Boolean = false) {
         val device = selectedDevice
         val uri = selectedPdf
         if (device == null || uri == null) {
@@ -795,8 +816,8 @@ class MainActivity : Activity() {
                 val jobDir = File(cacheDir, "foo2zjs-jobs").apply { mkdirs() }
                 val report = StringBuilder("تعداد صفحات درخواستی: ${pages.size}\n")
                 for (sourcePageNumber in pages) {
-                    val raster = if (selectedImage) rasterizer.rasterizeImage(uri, 600)
-                        else rasterizer.rasterize(uri, 600, sourcePageNumber, sourcePageNumber)
+                    val raster = if (selectedImage) rasterizer.rasterizeImage(uri, 600, forceLandscape)
+                        else rasterizer.rasterize(uri, 600, sourcePageNumber, sourcePageNumber, forceLandscape)
                     val page = raster.pages.firstOrNull()
                         ?: throw IOException("رندر صفحه $sourcePageNumber خروجی نداشت.")
                     val zjs = File(jobDir, "page-$sourcePageNumber.zjs")
