@@ -127,18 +127,48 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
             val landscape = forceLandscape ?: (cropped.width > cropped.height)
             val width = if (portraitFeedLandscape) A4_SHORT(dpi) else if (landscape) A4_LONG(dpi) else A4_SHORT(dpi)
             val height = if (portraitFeedLandscape) A4_LONG(dpi) else if (landscape) A4_SHORT(dpi) else A4_LONG(dpi)
-            // Rotate the cropped photo when its aspect orientation differs from
-            // the selected paper orientation. Preserve HP 1020's established feed path.
-            val rotateContent = if (portraitFeedLandscape) landscape
-                else ((cropped.width > cropped.height) != landscape)
-            printImage = if (rotateContent) {
-                Bitmap.createBitmap(cropped, 0, 0, cropped.width, cropped.height,
-                    Matrix().apply { setRotate(90f) }, true)
+
+            // Keep the established HP 1020 feed path byte-for-byte in behavior.
+            // For other engines, map the original cropped bitmap directly to the
+            // selected A4 page using the same 90-degree coordinate transform as PDF.
+            val pageMatrix = Matrix()
+            if (portraitFeedLandscape) {
+                val rotateContent = landscape
+                printImage = if (rotateContent) {
+                    Bitmap.createBitmap(cropped, 0, 0, cropped.width, cropped.height,
+                        Matrix().apply { setRotate(90f) }, true)
+                } else {
+                    cropped
+                }
             } else {
-                cropped
+                val rotateContent = (cropped.width > cropped.height) != landscape
+                val scale: Float
+                val left: Float
+                val top: Float
+                if (rotateContent) {
+                    scale = min(width / cropped.height.toFloat(), height / cropped.width.toFloat()) * PHOTO_CONTENT_SCALE
+                    val drawW = cropped.height * scale
+                    val drawH = cropped.width * scale
+                    left = (width - drawW) / 2f
+                    top = (height - drawH) / 2f
+                    pageMatrix.setValues(floatArrayOf(
+                        0f, -scale, left + cropped.height * scale,
+                        scale, 0f, top,
+                        0f, 0f, 1f
+                    ))
+                } else {
+                    scale = min(width / cropped.width.toFloat(), height / cropped.height.toFloat()) * PHOTO_CONTENT_SCALE
+                    val drawW = cropped.width * scale
+                    val drawH = cropped.height * scale
+                    left = (width - drawW) / 2f
+                    top = (height - drawH) / 2f
+                    pageMatrix.setScale(scale, scale)
+                    pageMatrix.postTranslate(left, top)
+                }
+                printImage = cropped
             }
 
-            val printable = printImage ?: throw IllegalStateException("تصویر چاپ آماده نیست.")
+            val printable = printImage ?: throw IllegalStateException("تصویر آماده چاپ نیست.")
             require(width.toLong() * height.toLong() <= MAX_PIXELS) { "ابعاد صفحه بیش از حد بزرگ است." }
             val scale = min(width / printable.width.toFloat(), height / printable.height.toFloat()) * PHOTO_CONTENT_SCALE
             val drawW = printable.width * scale
@@ -157,8 +187,13 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
                         band.eraseColor(Color.WHITE)
                         val canvas = Canvas(band)
                         canvas.translate(0f, -y.toFloat())
-                        canvas.drawBitmap(printable, null, RectF(left, top, left + drawW, top + drawH),
-                            Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+                        if (portraitFeedLandscape) {
+                            canvas.drawBitmap(printable, null, RectF(left, top, left + drawW, top + drawH),
+                                Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+                        } else {
+                            canvas.drawBitmap(cropped, pageMatrix,
+                                Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+                        }
                         writeBand(out, band)
                     } finally {
                         band.recycle()
