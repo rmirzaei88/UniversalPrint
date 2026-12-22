@@ -48,8 +48,15 @@ class Foo2xqxEngine {
         check(input.isFile && input.length() > 0L) { "فایل PBM معتبر نیست." }
         require(width > 0 && height > 0) { "ابعاد صفحه معتبر نیست." }
         output.parentFile?.mkdirs()
-        val result = nativeConvert(input.absolutePath, output.absolutePath, width, height)
-        check(result == 0 && output.isFile && output.length() > 32L) {
+        // P1006's standard foo2xqx mode is 1200x600 dpi. The app raster is
+        // generated at 600x600, so expand each source pixel horizontally once
+        // before encoding. This preserves physical page size and avoids telling
+        // the encoder that a 600-dpi row is a 1200-dpi row.
+        val encoderInput = File(output.parentFile ?: input.parentFile, "${output.nameWithoutExtension}-1200x600.pbm")
+        try {
+            expandPbmHorizontally(input, encoderInput, width, height)
+            val result = nativeConvert(encoderInput.absolutePath, output.absolutePath, width * 2, height)
+            check(result == 0 && output.isFile && output.length() > 32L) {
             "تبدیل PBM به XQX ناموفق بود (کد $result)."
         }
 
@@ -83,6 +90,58 @@ class Foo2xqxEngine {
                     "magic=${if (offsets.isEmpty()) "missing" else parsed.joinToString("|")}; " +
                     "prefix32=$prefix"
             )
+        }
+        } finally {
+            encoderInput.delete()
+        }
+    }
+
+    private fun expandPbmHorizontally(input: File, output: File, width: Int, height: Int) {
+        input.inputStream().buffered().use { source ->
+            fun readHeaderLine(): String {
+                val line = StringBuilder()
+                while (true) {
+                    val value = source.read()
+                    if (value < 0) throw IOException("سرآیند PBM ناقص است.")
+                    if (value == 10) break
+                    if (value != 13) line.append(value.toChar())
+                }
+                return line.toString()
+            }
+            if (readHeaderLine() != "P4") throw IOException("فرمت ورودی PBM از نوع P4 نیست.")
+            val dimensions = readHeaderLine().trim().split(Regex("\\s+"))
+            if (dimensions.size != 2 || dimensions[0].toIntOrNull() != width ||
+                dimensions[1].toIntOrNull() != height) {
+                throw IOException("ابعاد سرآیند PBM با ابعاد صفحه مطابقت ندارد.")
+            }
+            val sourceStride = (width + 7) / 8
+            val targetWidth = width * 2
+            val targetStride = (targetWidth + 7) / 8
+            val sourceRow = ByteArray(sourceStride)
+            val targetRow = ByteArray(targetStride)
+            output.outputStream().buffered().use { target ->
+                target.write("P4\\n$targetWidth $height\\n".toByteArray(Charsets.US_ASCII))
+                repeat(height) {
+                    var offset = 0
+                    while (offset < sourceStride) {
+                        val count = source.read(sourceRow, offset, sourceStride - offset)
+                        if (count < 0) throw IOException("داده تصویری PBM ناقص است.")
+                        offset += count
+                    }
+                    java.util.Arrays.fill(targetRow, 0)
+                    for (x in 0 until width) {
+                        if ((sourceRow[x / 8].toInt() and (0x80 shr (x % 8))) != 0) {
+                            val first = x * 2
+                            targetRow[first / 8] =
+                                (targetRow[first / 8].toInt() or (0x80 shr (first % 8))).toByte()
+                            val second = first + 1
+                            targetRow[second / 8] =
+                                (targetRow[second / 8].toInt() or (0x80 shr (second % 8))).toByte()
+                        }
+                    }
+                    target.write(targetRow)
+                }
+            }
         }
     }
 
