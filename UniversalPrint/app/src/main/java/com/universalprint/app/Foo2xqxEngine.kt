@@ -120,7 +120,7 @@ class Foo2xqxEngine {
             val sourceRow = ByteArray(sourceStride)
             val targetRow = ByteArray(targetStride)
             output.outputStream().buffered().use { target ->
-                target.write("P4\\n$targetWidth $height\\n".toByteArray(Charsets.US_ASCII))
+                target.write("P4\n$targetWidth $height\n".toByteArray(Charsets.US_ASCII))
                 repeat(height) {
                     var offset = 0
                     while (offset < sourceStride) {
