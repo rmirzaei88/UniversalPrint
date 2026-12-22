@@ -40,7 +40,11 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
                         val width = if (portraitFeedLandscape) A4_SHORT(dpi) else if (landscape) A4_LONG(dpi) else A4_SHORT(dpi)
                         val height = if (portraitFeedLandscape) A4_LONG(dpi) else if (landscape) A4_SHORT(dpi) else A4_LONG(dpi)
                         val file = File(outputDir, "page-$pageNumber.pbm")
-                        renderPageToPbm(page, file, width, height, portraitFeedLandscape && landscape)
+                        // Match source content orientation to the selected paper orientation.
+                        // Keep the HP 1020's legacy feed-rotation rule unchanged.
+                        val rotateContent = if (portraitFeedLandscape) landscape
+                            else ((page.width > page.height) != landscape)
+                        renderPageToPbm(page, file, width, height, rotateContent)
                         results += PageRaster(file, width, height, file.length())
                     }
                 }
@@ -123,7 +127,11 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
             val landscape = forceLandscape ?: (cropped.width > cropped.height)
             val width = if (portraitFeedLandscape) A4_SHORT(dpi) else if (landscape) A4_LONG(dpi) else A4_SHORT(dpi)
             val height = if (portraitFeedLandscape) A4_LONG(dpi) else if (landscape) A4_SHORT(dpi) else A4_LONG(dpi)
-            printImage = if (portraitFeedLandscape && landscape) {
+            // Rotate the cropped photo when its aspect orientation differs from
+            // the selected paper orientation. Preserve HP 1020's established feed path.
+            val rotateContent = if (portraitFeedLandscape) landscape
+                else ((cropped.width > cropped.height) != landscape)
+            printImage = if (rotateContent) {
                 Bitmap.createBitmap(cropped, 0, 0, cropped.width, cropped.height,
                     Matrix().apply { setRotate(90f) }, true)
             } else {
@@ -169,9 +177,11 @@ class PdfRasterizer(private val resolver: ContentResolver, private val cacheDir:
 
     private fun renderPageToPbm(page: PdfRenderer.Page, file: File, width: Int, height: Int, rotateLandscape: Boolean) {
         require(width.toLong() * height.toLong() <= MAX_PIXELS) { "صفحه در وضوح انتخاب‌شده بیش از حد بزرگ است." }
-        val scale = min(width / page.width.toFloat(), height / page.height.toFloat()) * PAGE_CONTENT_SCALE
-        val contentW = page.width * scale
-        val contentH = page.height * scale
+        val sourceWidth = if (rotateLandscape) page.height else page.width
+        val sourceHeight = if (rotateLandscape) page.width else page.height
+        val scale = min(width / sourceWidth.toFloat(), height / sourceHeight.toFloat()) * PAGE_CONTENT_SCALE
+        val contentW = sourceWidth * scale
+        val contentH = sourceHeight * scale
         val offsetX = (width - contentW) / 2f
         val offsetY = (height - contentH) / 2f
         FileOutputStream(file).buffered().use { out ->
