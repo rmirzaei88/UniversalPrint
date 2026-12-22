@@ -39,7 +39,7 @@ Java_com_universalprint_app_Foo2xqxEngine_nativeConvert(
             ro=1; clearerr(stdin); clearerr(stdout); optind=1; opterr=0;
             foo2xqx_reset();
             char size_arg[64]; snprintf(size_arg,sizeof(size_arg),"%dx%d",(int)width,(int)height);
-            char *argv[]={"foo2xqx","-g",size_arg,"-r","600x600","-p","9","-L","0",NULL};
+            char *argv[]={"foo2xqx","-g",size_arg,"-r","1200x600","-p","9","-L","0",NULL};
             xqx_exit_code=0;
             if(setjmp(xqx_exit_env)==0) { (void)foo2xqx_main(9,argv); result=0; }
             else result=xqx_exit_code;
