@@ -120,7 +120,7 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(-1, dp(50)))
         header.addView(TextView(this).apply { text = "UNIVERSAL PRINT"; textSize = 13f; letterSpacing = 0.18f; gravity = Gravity.CENTER; setTextColor(android.graphics.Color.rgb(175, 218, 241)) })
         header.addView(TextView(this).apply { text = "چاپ مستقیم از گوشی"; textSize = 22f; gravity = Gravity.CENTER; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(android.graphics.Color.WHITE); setPadding(0, dp(7), 0, dp(4)) })
-        header.addView(TextView(this).apply { text = "نسخه 0.17.9  •  چاپ PDF و عکس"; textSize = 12f; gravity = Gravity.CENTER; setTextColor(android.graphics.Color.rgb(221, 235, 246)) })
+        header.addView(TextView(this).apply { text = "نسخه 0.18.0  •  چاپ PDF و عکس"; textSize = 12f; gravity = Gravity.CENTER; setTextColor(android.graphics.Color.rgb(221, 235, 246)) })
         page.addView(header, LinearLayout.LayoutParams(-1, -2))
         val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(14)); background = rounded(android.graphics.Color.WHITE, 20, android.graphics.Color.rgb(226, 233, 241)) }
         card.addView(TextView(this).apply { text = "وضعیت دستگاه"; textSize = 15f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(android.graphics.Color.rgb(37, 54, 75)) })
@@ -459,7 +459,7 @@ class MainActivity : Activity() {
             setTextColor(android.graphics.Color.rgb(35, 75, 105))
         }
         val selectedPages = linkedSetOf<Int>()
-        var selectedLandscape = detectInitialLandscape(uri)
+        var selectedLandscape = false
         val orientationChoice = android.widget.RadioGroup(this).apply {
             orientation = android.widget.RadioGroup.HORIZONTAL
             gravity = Gravity.CENTER
@@ -475,7 +475,7 @@ class MainActivity : Activity() {
                 textSize = 13f
                 buttonTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb(28, 91, 137))
             })
-            check(if (selectedLandscape) 1 else 2)
+            check(2)
             setOnCheckedChangeListener { _, checkedId -> selectedLandscape = checkedId == 1 }
         }
         var currentPage = 1
