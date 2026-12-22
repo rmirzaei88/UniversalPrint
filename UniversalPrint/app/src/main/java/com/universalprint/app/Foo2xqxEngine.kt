@@ -48,7 +48,7 @@ class Foo2xqxEngine {
         check(input.isFile && input.length() > 0L) { "فایل PBM معتبر نیست." }
         require(width > 0 && height > 0) { "ابعاد صفحه معتبر نیست." }
         output.parentFile?.mkdirs()
-        // P1006's standard foo2xqx mode is 1200x600 dpi. The app raster is
+        // P1006's standard foo2xqx mode is 1200x600 dpi. Build branch verification. The app raster is
         // generated at 600x600, so expand each source pixel horizontally once
         // before encoding. This preserves physical page size and avoids telling
         // the encoder that a 600-dpi row is a 1200-dpi row.
