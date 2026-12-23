@@ -11,6 +11,7 @@ on:
       - main
       - feature/0.17.0-universal-driver-platform
       - fix/0.17.5-xqx-pjl-header
+      - rewrite/universal-printer-v1
 
 jobs:
   android:
@@ -40,7 +41,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: universalprint-debug-${{ github.sha }}
+          name: universalprinter-debug-${{ github.sha }}
           path: UniversalPrint/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
