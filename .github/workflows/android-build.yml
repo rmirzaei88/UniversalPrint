@@ -3,7 +3,7 @@ name: Build Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [ main, master, feature/0.17.1-print-orientation, feature/0.17.1-photo-crop-lighter-preview, feature/0.17.2-p1006-firmware, feature/0.17.4-p1006-xqx-fix, fix/0.17.5-xqx-pjl-header, fix/0.17.9-non1020-output-raster, fix/0.18.0-orientation-default-portrait, fix/0.18.1-photo-orientation ]
+    branches: [ main, master, feature/0.17.1-print-orientation, feature/0.17.1-photo-crop-lighter-preview, feature/0.17.2-p1006-firmware, feature/0.17.4-p1006-xqx-fix, fix/0.17.5-xqx-pjl-header, fix/0.17.9-non1020-output-raster, fix/0.18.0-orientation-default-portrait, fix/0.18.1-photo-orientation, rewrite/universal-printer-v1 ]
   pull_request:
     branches: [ main, master, feature/0.17.3-p1006-redirect-fix ]
 
@@ -32,10 +32,6 @@ jobs:
           accept-android-sdk-licenses: true
       - name: Install Android SDK packages
         run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
       - name: Validate and build debug APK
         working-directory: UniversalPrint
         run: gradle --no-daemon --stacktrace clean assembleDebug
@@ -58,7 +54,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: UniversalPrint-debug-apk
+          name: UniversalPrinter-debug-apk
           path: UniversalPrint/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
