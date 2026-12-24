@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 9,
+  "catalogVersion": 10,
   "profiles": [
     {
       "vendorId": 1008,
@@ -29,7 +29,14 @@
       "model": "HP LaserJet Pro P1102",
       "engine": "FOO2ZJS",
       "engineOption": "-z2",
-      "requiresFirmware": true
+      "requiresFirmware": true,
+      "firmware": {
+        "fileName": "sihpP1102.dl",
+        "url": "https://raw.githubusercontent.com/kirolos-esmat/PrintBox/68b527524b5045ecab09c8e2f51236db97bc1203/app/src/main/assets/sihpP1102.dl",
+        "sha256": "4eabcb0ec4761473b043d83b8586de1930868c20bccfecbd02f26edd9f54cc78",
+        "minBytes": 226152,
+        "maxBytes": 226152
+      }
     },
     {
       "vendorId": 1193,
