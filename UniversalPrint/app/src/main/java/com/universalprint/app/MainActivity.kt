@@ -70,7 +70,13 @@ class MainActivity : Activity() {
                     if (granted && device != null) showDevice(device)
                     else status.text = "مجوز اتصال USB داده نشد."
                 }
-                UsbManager.ACTION_USB_DEVICE_ATTACHED, UsbManager.ACTION_USB_DEVICE_DETACHED -> scanPrinters()
+                UsbManager.ACTION_USB_DEVICE_ATTACHED, UsbManager.ACTION_USB_DEVICE_DETACHED -> {
+                    // Firmware is volatile in these printer families. A detach/reattach
+                    // or power cycle must never inherit the previous transfer marker.
+                    firmwareTransferredThisSession = false
+                    firmwareTransferredProfiles.clear()
+                    scanPrinters()
+                }
             }
         }
     }
@@ -210,7 +216,10 @@ class MainActivity : Activity() {
             return
         }
         val p = printers.firstOrNull { it.device.deviceId == selectedDevice?.deviceId } ?: printers.first()
-        if (selectedDevice?.deviceId != p.device.deviceId) firmwareTransferredThisSession = false
+        if (selectedDevice?.deviceId != p.device.deviceId) {
+            firmwareTransferredThisSession = false
+            firmwareTransferredProfiles.clear()
+        }
         selectedDevice = p.device
         if (!usb.hasPermission(p.device)) {
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
@@ -220,7 +229,10 @@ class MainActivity : Activity() {
     }
 
     private fun showDevice(device: UsbDevice) {
-        if (selectedDevice?.deviceId != device.deviceId) firmwareTransferredThisSession = false
+        if (selectedDevice?.deviceId != device.deviceId) {
+            firmwareTransferredThisSession = false
+            firmwareTransferredProfiles.clear()
+        }
         selectedDevice = device
         selectedDeviceId = null
         val profile = PrinterProfileCatalog.find(device)
@@ -252,7 +264,10 @@ class MainActivity : Activity() {
             append("تعداد رابط‌ها: ${device.interfaceCount}\nنقاط اتصال (Endpoint): ${endpoints.size}\n")
             append(endpoints.joinToString("\n") { "IF ${it.interfaceId} / ${it.direction} / ${it.type} / آدرس ${it.endpointAddress}" })
         }
-        if (hp && usb.hasPermission(device)) maybeAutoUploadFirmware(device)
+        if (usb.hasPermission(device)) {
+            if (hp) maybeAutoUploadFirmware(device)
+            else if (profile?.firmware != null) maybeAutoUploadProfileFirmware(device, profile)
+        }
         // Read the standards-based IEEE-1284 identity in the background. This is
         // passive identification only; it never sends a print job or guesses a driver.
         if (usb.hasPermission(device)) {
@@ -971,6 +986,47 @@ class MainActivity : Activity() {
             return
         }
         transferSavedFirmware(device, true)
+    }
+
+    /**
+     * Reloads a previously verified catalog firmware package after USB reconnect
+     * or printer power cycle. The package is re-verified immediately before send.
+     */
+    private fun maybeAutoUploadProfileFirmware(
+        device: UsbDevice,
+        profile: PrinterProfileCatalog.Profile
+    ) {
+        val key = "%04X_%04X".format(device.vendorId, device.productId)
+        if (key in firmwareTransferredProfiles || firmwareUploadInProgress) return
+        val asset = profile.firmware ?: return
+        val packageFile = File(filesDir, "firmware/$key/${asset.fileName}")
+        if (!packageFile.isFile || packageFile.length() !in asset.minBytes..asset.maxBytes) {
+            status.text = status.text.toString() +
+                "\n\nبرای ارسال خودکار ${profile.model}، ابتدا Firmware همین مدل را از تنظیمات دریافت کنید."
+            return
+        }
+        firmwareUploadInProgress = true
+        status.text = status.text.toString() + "\nدر حال ارسال خودکار Firmware مخصوص ${profile.model}..."
+        worker.execute {
+            val result = runCatching {
+                usb.uploadProfileFirmware(device, profile, packageFile) { sent ->
+                    runOnUiThread {
+                        if (selectedDevice?.deviceId == device.deviceId)
+                            status.text = "در حال ارسال Firmware مخصوص ${profile.model}: $sent بایت"
+                    }
+                }
+            }
+            runOnUiThread {
+                firmwareUploadInProgress = false
+                val message = result.getOrNull()
+                    ?: "ارسال خودکار Firmware ناموفق بود: ${result.exceptionOrNull()?.message ?: "خطای نامشخص"}"
+                if (selectedDevice?.deviceId == device.deviceId) {
+                    if (message.startsWith("ارسال Firmware تأییدشده به پایان رسید:"))
+                        firmwareTransferredProfiles.add(key)
+                    status.text = "Firmware خودکار ${profile.model}\n$message"
+                }
+            }
+        }
     }
 
     private fun transferSavedFirmware(device: UsbDevice, automatic: Boolean) {
