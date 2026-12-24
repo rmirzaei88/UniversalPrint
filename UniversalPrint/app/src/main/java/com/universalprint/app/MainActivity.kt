@@ -212,6 +212,7 @@ class MainActivity : Activity() {
         if (printers.isEmpty()) {
             selectedDevice = null
             firmwareTransferredThisSession = false
+            firmwareTransferredProfiles.clear()
             status.text = "دستگاه USB دارای رابط Bulk OUT پیدا نشد. کابل OTG، برق پرینتر و اتصال را بررسی کنید."
             return
         }
