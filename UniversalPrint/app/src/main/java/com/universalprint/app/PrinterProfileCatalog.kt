@@ -35,6 +35,7 @@ object PrinterProfileCatalog {
         val engine: Engine,
         val engineOption: String = "",
         val firmware: FirmwareAsset? = null,
+        val requiresFirmware: Boolean = firmware != null,
         val source: String = "remote"
     )
 
@@ -137,6 +138,8 @@ object PrinterProfileCatalog {
                     engine == Engine.FOO2ZJS_HP1020) continue
 
                 val option = item.optString("engineOption").take(32)
+                if (engine == Engine.FOO2ZJS && option !in setOf("-z0", "-z1", "-z2", "-z3")) continue
+                if (engine != Engine.FOO2ZJS && option.isNotBlank()) continue
                 val firmwareJson = item.optJSONObject("firmware")
                 val firmware = if (firmwareJson == null) null else {
                     val fileName = firmwareJson.optString("fileName")
@@ -151,7 +154,17 @@ object PrinterProfileCatalog {
                     FirmwareAsset(fileName, url, digest, min, max)
                 }
                 if (builtIn.any { it.vendorId == vid && it.productId == pid }) continue
-                parsed += Profile(vid, pid, model, engine, option, firmware, "remote")
+                val requiresFirmware = item.optBoolean("requiresFirmware", firmware != null)
+                parsed += Profile(
+                    vendorId = vid,
+                    productId = pid,
+                    model = model,
+                    engine = engine,
+                    engineOption = option,
+                    firmware = firmware,
+                    requiresFirmware = requiresFirmware,
+                    source = "remote"
+                )
             }
             downloadedProfiles = parsed.distinctBy { it.vendorId to it.productId }
         } catch (_: Exception) {
@@ -225,7 +238,7 @@ object PrinterProfileCatalog {
     }
 
     private const val CATALOG_URL =
-        "https://raw.githubusercontent.com/rmirzaei88/UniversalPrint/feature/0.17.2-p1006-firmware/UniversalPrint/printer-catalog/catalog.json"
+        "https://raw.githubusercontent.com/rmirzaei88/UniversalPrint/upgrade/0.18.2-requested-printers/UniversalPrint/printer-catalog/catalog.json"
     private const val MAX_CATALOG_BYTES = 256 * 1024
     private const val MAX_FIRMWARE_BYTES = 8L * 1024L * 1024L
 }
