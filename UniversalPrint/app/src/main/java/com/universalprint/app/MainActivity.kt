@@ -236,9 +236,10 @@ class MainActivity : Activity() {
                 append("پروفایل: ${PrinterProfileCatalog.engineLabel(profile.engine)}\n")
                 if (profile.engineOption.isNotBlank()) append("تنظیم موتور: ${profile.engineOption}\n")
                 if (profile.firmware != null) append("Firmware اختصاصی: آماده دریافت از کاتالوگ آنلاین\n")
+                else if (profile.requiresFirmware) append("Firmware این مدل لازم است، اما بسته معتبر آن هنوز در کاتالوگ موجود نیست.\n")
                 append(when (profile.engine) {
                     PrinterProfileCatalog.Engine.FOO2ZJS_HP1020 -> "درایور مستقیم USB آماده است.\n"
-                    PrinterProfileCatalog.Engine.FOO2ZJS -> "موتور foo2zjs و مسیر USB آماده‌اند؛ چاپ واقعی این مدل باید آزمایش شود.\n"
+                    PrinterProfileCatalog.Engine.FOO2ZJS -> "موتور foo2zjs آماده است؛ مسیر و خروجی این مدل باید روی دستگاه واقعی آزمایش شود.\n"
                     PrinterProfileCatalog.Engine.FOO2XQX -> "موتور foo2xqx برای تبدیل صفحه فعال است؛ Firmware پرینتر باید پیش از چاپ ارسال شود.\n"
                     PrinterProfileCatalog.Engine.PCL5E -> "موتور عمومی PCL5e آماده چاپ است.\n"
                     PrinterProfileCatalog.Engine.POSTSCRIPT -> "موتور عمومی PostScript آماده چاپ است.\n"
@@ -825,7 +826,9 @@ class MainActivity : Activity() {
         if (profile == null) { status.text = "مدل هنوز در کاتالوگ نیست؛ اتصال اینترنت را بررسی و دوباره اسکن کن."; return }
         if (profile.engine == PrinterProfileCatalog.Engine.FOO2ZJS_HP1020) { downloadHp1020Firmware(); return }
         if (profile.firmware == null) {
-            status.text = "مدل ${profile.model} شناسایی شد. در کاتالوگ فعلی برای این مدل Firmware جداگانه تعریف نشده است؛ فایل مدل دیگری را جایگزین نکن."
+            status.text = if (profile.requiresFirmware)
+                "مدل ${profile.model} به Firmware نیاز دارد، اما فایل معتبر و دارای SHA-256 هنوز در کاتالوگ نیست؛ Firmware مدل دیگری را ارسال نکن."
+            else "مدل ${profile.model} شناسایی شد. در کاتالوگ فعلی برای این مدل Firmware جداگانه تعریف نشده است؛ فایل مدل دیگری را جایگزین نکن."
             return
         }
         val key = "%04X_%04X".format(device.vendorId, device.productId)
@@ -1048,11 +1051,14 @@ class MainActivity : Activity() {
             return
         }
         val profileKey = "%04X_%04X".format(device.vendorId, device.productId)
-        val requiresProfileFirmware = profile.engine == PrinterProfileCatalog.Engine.FOO2XQX || profile.firmware != null
+        val requiresProfileFirmware = profile.requiresFirmware ||
+            profile.engine == PrinterProfileCatalog.Engine.FOO2XQX || profile.firmware != null
         if ((profile.engine == PrinterProfileCatalog.Engine.FOO2ZJS_HP1020 && !firmwareTransferredThisSession) ||
             (requiresProfileFirmware && profileKey !in firmwareTransferredProfiles)) {
             status.text = if (profile.engine == PrinterProfileCatalog.Engine.FOO2ZJS_HP1020)
                 "ابتدا Firmware رسمی این HP 1020 را پس از روشن‌کردن چاپگر ارسال کنید."
+            else if (requiresProfileFirmware && profile.firmware == null)
+                "این مدل به Firmware نیاز دارد، اما بسته معتبر و دارای SHA-256 هنوز در کاتالوگ نیست؛ چاپ متوقف شد."
             else "ابتدا بسته تأییدشده همین مدل را از بخش Firmware دریافت و به پرینتر ارسال کنید."
             return
         }
