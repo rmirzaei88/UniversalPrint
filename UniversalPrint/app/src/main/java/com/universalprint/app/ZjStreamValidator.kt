@@ -36,7 +36,7 @@ internal object ZjStreamValidator {
             val signature0 = data[offset + 14].toInt() and 0xff
             val signature1 = data[offset + 15].toInt() and 0xff
             if (signature0 != 0x5a || signature1 != 0x5a) return false
-            if (recordSize < HEADER_SIZE || recordSize > data.size - offset) return false
+            if (recordSize < HEADER_SIZE || recordSize > (data.size - offset).toLong()) return false
             if (type > 10L && type != 11L && type != 12L) return false
             val payloadSize = recordSize - HEADER_SIZE
             val payloadOffset = offset + HEADER_SIZE
