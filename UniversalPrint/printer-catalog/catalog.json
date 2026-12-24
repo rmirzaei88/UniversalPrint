@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 8,
+  "catalogVersion": 9,
   "profiles": [
     {
       "vendorId": 1008,
@@ -20,14 +20,16 @@
       "productId": 23831,
       "model": "HP LaserJet P2035",
       "engine": "FOO2ZJS",
-      "engineOption": "-z1"
+      "engineOption": "-z1",
+      "requiresFirmware": true
     },
     {
       "vendorId": 1008,
       "productId": 42,
       "model": "HP LaserJet Pro P1102",
       "engine": "FOO2ZJS",
-      "engineOption": "-z2"
+      "engineOption": "-z2",
+      "requiresFirmware": true
     },
     {
       "vendorId": 1193,
@@ -46,6 +48,28 @@
       "productId": 14,
       "model": "Brother HL-1450",
       "engine": "POSTSCRIPT"
+    },
+    {
+      "vendorId": 1008,
+      "productId": 4887,
+      "model": "HP LaserJet 1005",
+      "engine": "FOO2ZJS",
+      "engineOption": "-z0",
+      "requiresFirmware": true
+    },
+    {
+      "vendorId": 1008,
+      "productId": 37930,
+      "model": "HP LaserJet Pro M12a",
+      "engine": "FOO2ZJS",
+      "engineOption": "-z2",
+      "requiresFirmware": true
+    },
+    {
+      "vendorId": 1193,
+      "productId": 6339,
+      "model": "Canon PIXMA G3060",
+      "engine": "UNSUPPORTED"
     }
   ]
 }
