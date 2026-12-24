@@ -11,6 +11,7 @@ on:
       - main
       - feature/0.17.0-universal-driver-platform
       - fix/0.17.5-xqx-pjl-header
+      - upgrade/0.18.2-requested-printers
 
 jobs:
   android:
