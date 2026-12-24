@@ -57,7 +57,7 @@ Java_com_universalprint_app_Foo2zjsEngine_nativeConvert(
                 foo2zjs_reset();
                 char size_arg[64];
                 snprintf(size_arg, sizeof(size_arg), "%dx%d", (int)width, (int)height);
-                if (strcmp(model, "-z1") != 0 && strcmp(model, "-z2") != 0 && strcmp(model, "-z3") != 0) {
+                if (strcmp(model, "-z0") != 0 && strcmp(model, "-z1") != 0 && strcmp(model, "-z2") != 0 && strcmp(model, "-z3") != 0) {
                     result = -14;
                 } else {
                 char *argv[] = {"foo2zjs", "-P", (char *)model, "-L0", "-r600x600", "-g", size_arg, NULL};
