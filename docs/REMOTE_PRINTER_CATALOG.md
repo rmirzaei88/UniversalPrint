@@ -66,3 +66,30 @@ A new engine implementation still requires a reviewed app update. The app does n
 - PWG Raster and Apple Raster/URF: detected for diagnostics only; no raster-language encoder is currently shipped.
 
 USB recognition, converter availability, and successful byte transfer are not proof of a physical printed page. Mark a model supported only after a complete print test on that exact model.
+
+
+## Requested models — 0.18.2 assessment
+
+| Model | USB VID:PID | Engine route | Firmware state | Release status |
+|---|---:|---|---|---|
+| HP LaserJet 1005 (not P1005) | 03F0:1317 | foo2zjs `-z0` | Required; exact redistributable payload and SHA-256 not verified | Recognized; print gated |
+| HP LaserJet P2035 | 03F0:5D17 | foo2zjs `-z1` | Required by the foo2zjs family guidance; no verified package in this catalog | Recognized; print gated |
+| HP LaserJet Pro P1102 | 03F0:002A | foo2zjs `-z2` | Required; no verified package in this catalog | Recognized; print gated |
+| HP LaserJet Pro M12a | 03F0:942A | foo2zjs `-z2` | Required; no verified package in this catalog | Recognized; print gated |
+| Canon PIXMA G3060 | 04A9:18C3 | Canon IJ proprietary driver not shipped | No firmware package used by this app | Recognized only; print unsupported |
+
+### Why these routes differ
+
+- foo2zjs upstream identifies HP 1005 as model 0, HP P2035 as model 1, and HP Pro P1102 / M12a as model 2. The Android JNI wrapper previously allowed only model values 1–3; version 0.18.2 adds model 0 without changing the existing 1020 model-1 path.
+- The foo2zjs documentation lists model-specific HP firmware payloads and warns that relevant HP host-based models need firmware loaded after power-on. A filename mention is not enough to publish an asset: this catalog requires a trusted HTTPS source, exact byte-size bounds, and a verified SHA-256. No placeholder digest or another model's firmware is accepted.
+- The current app does not ship Canon's proprietary IJ printer engine. Canon's Linux driver listing for G3060 does not make that binary Android-compatible. Therefore G3060 is registered for USB identification only; the app must not send it ZjStream, XQX, or generic PCL data.
+
+### Physical validation still required
+
+The catalog and native route describe the intended conversion format; they do not prove the real printer accepts it. For each new HP model, test USB enumeration, firmware transfer after a cold power cycle, one-page PDF, multi-page PDF, image, portrait/landscape, and recovery after cable interruption. Keep HP 1006 and HP 1020 as regression tests on every build. Canon G3060 needs a dedicated Canon IJ-compatible Android engine before any direct USB print test can be enabled.
+
+Sources used for this assessment:
+- OpenPrinting foo2zjs driver support and firmware notes: https://openprinting.github.io/foomatic/driver/foo2zjs
+- Upstream foo2zjs model options and M12a/P1102 model mapping: https://github.com/OpenPrinting/foo2zjs/blob/main-fixes/foo2zjs-wrapper.in
+- Upstream firmware filenames and transfer guidance: https://github.com/OpenPrinting/foo2zjs/blob/main-fixes/INSTALL
+- Canon IJ Linux driver supported-model list: https://id.canon/en/support/0101091901
