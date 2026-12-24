@@ -233,18 +233,23 @@ class UsbPrinterManager(context: Context) {
         try {
             var chosenInterface: UsbInterface? = null
             var chosenEndpoint: UsbEndpoint? = null
-            search@ for (i in 0 until device.interfaceCount) {
-                val intf = device.getInterface(i)
-                for (e in 0 until intf.endpointCount) {
-                    val endpoint = intf.getEndpoint(e)
+            // Never select a mass-storage or unrelated vendor interface just
+            // because it exposes Bulk OUT. Firmware is sent only through the
+            // USB Printer class interface, matching the HP 1020 transfer path.
+            val printerInterfaces = (0 until device.interfaceCount)
+                .map { device.getInterface(it) }
+                .filter { it.interfaceClass == UsbConstants.USB_CLASS_PRINTER }
+            search@ for (intfCandidate in printerInterfaces) {
+                for (e in 0 until intfCandidate.endpointCount) {
+                    val endpoint = intfCandidate.getEndpoint(e)
                     if (endpoint.type == UsbConstants.USB_ENDPOINT_XFER_BULK && endpoint.direction == UsbConstants.USB_DIR_OUT) {
-                        chosenInterface = intf
+                        chosenInterface = intfCandidate
                         chosenEndpoint = endpoint
                         break@search
                     }
                 }
             }
-            val intf = chosenInterface ?: return "Bulk OUT برای ارسال Firmware پیدا نشد."
+            val intf = chosenInterface ?: return "رابط استاندارد Printer (کلاس ۷) دارای Bulk OUT برای Firmware پیدا نشد؛ برای جلوگیری از ارسال به رابط اشتباه، انتقال متوقف شد."
             val endpoint = chosenEndpoint ?: return "Endpoint خروجی USB پیدا نشد."
             if (!connection.claimInterface(intf, true)) return "دسترسی به رابط USB ناموفق بود."
             try {
