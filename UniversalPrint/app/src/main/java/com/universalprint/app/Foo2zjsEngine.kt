@@ -11,7 +11,7 @@ class Foo2zjsEngine {
     external fun nativeConvert(inputPath: String, outputPath: String, width: Int, height: Int, modelOption: String): Int
 
     fun convertPbmToZj(input: File, output: File, width: Int, height: Int, modelOption: String = "-z1") {
-        require(modelOption in setOf("-z1", "-z2", "-z3")) { "تنظیم موتور چاپ مجاز نیست." }
+        require(modelOption in setOf("-z0", "-z1", "-z2", "-z3")) { "تنظیم موتور چاپ مجاز نیست." }
         check(input.isFile && input.length() > 0L) { "فایل PBM معتبر نیست." }
         check(width > 0 && height > 0) { "ابعاد صفحه معتبر نیست." }
         output.parentFile?.mkdirs()
