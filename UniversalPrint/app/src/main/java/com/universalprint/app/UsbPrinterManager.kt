@@ -175,19 +175,24 @@ class UsbPrinterManager(context: Context) {
         try {
             var chosenInterface: UsbInterface? = null
             var chosenEndpoint: UsbEndpoint? = null
-            search@ for (i in 0 until device.interfaceCount) {
-                val intf = device.getInterface(i)
-                for (e in 0 until intf.endpointCount) {
-                    val endpoint = intf.getEndpoint(e)
+            // Route print data through a standard USB Printer-class interface only.
+            // Vendor-specific Bulk OUT endpoints are discovery candidates, not proof
+            // that a raw ZjStream/PCL/PostScript job belongs on that interface.
+            val printerInterfaces = (0 until device.interfaceCount)
+                .map { device.getInterface(it) }
+                .filter { it.interfaceClass == UsbConstants.USB_CLASS_PRINTER }
+            search@ for (intfCandidate in printerInterfaces) {
+                for (e in 0 until intfCandidate.endpointCount) {
+                    val endpoint = intfCandidate.getEndpoint(e)
                     if (endpoint.type == UsbConstants.USB_ENDPOINT_XFER_BULK &&
                         endpoint.direction == UsbConstants.USB_DIR_OUT) {
-                        chosenInterface = intf
+                        chosenInterface = intfCandidate
                         chosenEndpoint = endpoint
                         break@search
                     }
                 }
             }
-            val intf = chosenInterface ?: return "هیچ رابط دارای Bulk OUT برای چاپ پیدا نشد."
+            val intf = chosenInterface ?: return "رابط استاندارد Printer (کلاس ۷) دارای Bulk OUT برای ارسال داده چاپ پیدا نشد؛ برای جلوگیری از ارسال به رابط اشتباه، عملیات متوقف شد."
             val endpoint = chosenEndpoint ?: return "Endpoint خروجی USB پیدا نشد."
             if (!connection.claimInterface(intf, true)) return "گرفتن دسترسی رابط USB ناموفق بود."
             try {
