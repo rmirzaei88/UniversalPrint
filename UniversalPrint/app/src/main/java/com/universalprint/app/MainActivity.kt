@@ -634,7 +634,9 @@ class MainActivity : Activity() {
             setPadding(dp(12), dp(10), dp(12), dp(8))
             addView(pageLabel, LinearLayout.LayoutParams(-1, dp(30)))
             addView(orientationChoice, LinearLayout.LayoutParams(-1, dp(44)))
-            addView(image, LinearLayout.LayoutParams(-1, 0, 1f))
+            // A weighted zero-height child inside a WRAP_CONTENT AlertDialog can
+            // measure to zero on real devices. Give the preview a real viewport.
+            addView(image, LinearLayout.LayoutParams(-1, dp(240)))
             addView(cropActions, LinearLayout.LayoutParams(-1, dp(48)))
             addView(pageNavigation, LinearLayout.LayoutParams(-1, dp(48)))
             addView(selectCurrent, LinearLayout.LayoutParams(-1, dp(42)))
@@ -642,9 +644,14 @@ class MainActivity : Activity() {
             addView(selectionLabel, LinearLayout.LayoutParams(-1, dp(30)))
             addView(print, LinearLayout.LayoutParams(-1, dp(50)))
         }
+        // Keep the preview and all controls reachable on shorter phone screens.
+        val previewScroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(content, ScrollView.LayoutParams(-1, -2))
+        }
         val dialog = android.app.AlertDialog.Builder(this)
             .setTitle(if (selectedImage) "پیش‌نمایش عکس" else "پیش‌نمایش PDF")
-            .setView(content)
+            .setView(previewScroll)
             .setNegativeButton("بستن", null)
             .create()
 
