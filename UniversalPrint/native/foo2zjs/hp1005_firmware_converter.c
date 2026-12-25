@@ -49,7 +49,7 @@ static int convert_hp1005_img(const char *input_path, const char *output_path) {
     file_header[12] = (unsigned char) (hp_size >> 8);
     file_header[13] = (unsigned char) hp_size;
 
-    uint32_t sum = 0;
+    uint64_t sum = 0;
     for (size_t i = 0; i < sizeof(section_header); i += 2) {
         sum += (uint32_t) section_header[i] | ((uint32_t) section_header[i + 1] << 8);
     }
