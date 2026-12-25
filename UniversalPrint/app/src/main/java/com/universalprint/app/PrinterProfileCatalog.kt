@@ -59,17 +59,8 @@ object PrinterProfileCatalog {
         ),
         Profile(0x03F0, 0x5D17, "HP LaserJet P2035", Engine.FOO2ZJS,
             engineOption = "-z1", allowVendorSpecificBulkOut = true, source = "built-in"),
-        Profile(
-            0x03F0, 0x002A, "HP LaserJet Pro P1102", Engine.FOO2ZJS,
-            engineOption = "-z2",
-            firmware = FirmwareAsset(
-                "sihpP1102.dl",
-                "https://raw.githubusercontent.com/kirolos-esmat/PrintBox/68b527524b5045ecab09c8e2f51236db97bc1203/app/src/main/assets/sihpP1102.dl",
-                "4eabcb0ec4761473b043d83b8586de1930868c20bccfecbd02f26edd9f54cc78",
-                226152L, 226152L
-            ),
-            requiresFirmware = true, source = "built-in"
-        ),
+        Profile(0x03F0, 0x002A, "HP LaserJet Pro P1102", Engine.FOO2ZJS,
+            engineOption = "-z2", source = "built-in"),
         Profile(0x03F0, 0x1317, "HP LaserJet 1005", Engine.FOO2ZJS,
             engineOption = "-z0", requiresFirmware = true,
             allowVendorSpecificBulkOut = true, source = "built-in"),
