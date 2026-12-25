@@ -1056,7 +1056,10 @@ class MainActivity : Activity() {
             } catch (e: Exception) { "ارسال Firmware ناموفق بود: ${e.message ?: "خطای نامشخص"}" }
             runOnUiThread {
                 firmwareUploadInProgress = false
-                if (result.startsWith("ارسال Firmware HP 1005 با موفقیت")) hp1005FirmwareTransferredThisSession = true
+                if (result.startsWith("ارسال Firmware HP 1005 با موفقیت")) {
+                    hp1005FirmwareTransferredThisSession = true
+                    firmwareTransferredProfiles.add("03F0_1317")
+                }
                 status.text = (if (automatic) "ارسال خودکار HP 1005\n" else "") + result
             }
         }
