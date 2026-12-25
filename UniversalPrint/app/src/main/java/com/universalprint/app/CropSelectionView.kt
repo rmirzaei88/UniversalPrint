@@ -14,45 +14,60 @@ import kotlin.math.min
 import kotlin.math.hypot
 
 /**
- * Crop interaction ported from UniversalPrinter's CropEditor:
- * drag inside the frame to move it, drag a corner to resize it,
- * or start a new free-ratio selection outside the current frame.
- * All crop coordinates remain normalized to the source bitmap.
+ * Crop selector based on the stable 0.18.1 drag-selection behavior.
+ *
+ * A drag on the image creates a new free-ratio selection. Once a selection
+ * exists, its four corner handles can be dragged independently to resize it.
+ * The returned rectangle is always normalized to the oriented source bitmap,
+ * so preview and print rendering use exactly the same source coordinates.
  */
 class CropSelectionView(context: Context, private val bitmap: Bitmap) : View(context) {
     private val imageBounds = RectF()
     private val crop = RectF(0f, 0f, 1f, 1f)
     private val startCrop = RectF(crop)
+    private var dragStartX = 0f
+    private var dragStartY = 0f
+    private var activeCorner = Corner.NONE
+
     private val imagePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val shadePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x99000000.toInt() }
+    private val shadePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0x99000000.toInt()
+    }
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
         style = Paint.Style.STROKE
-        strokeWidth = 2f * resources.displayMetrics.density
+        strokeWidth = 3f * resources.displayMetrics.density
     }
-    private val handleFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF315D91.toInt() }
-    private val handleStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val handleFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFF2878B8.toInt()
+        style = Paint.Style.FILL
+    }
+    private val handleBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
         style = Paint.Style.STROKE
         strokeWidth = 2f * resources.displayMetrics.density
     }
-    private val handleRadius = 6f * resources.displayMetrics.density
-    private val hitRadius = 48f * resources.displayMetrics.density
-    private val minSide = 0.04f
-    private var gesture = Gesture.MOVE
-    private var downX = 0f
-    private var downY = 0f
 
-    private enum class Gesture { MOVE, TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT, NEW }
+    private val handleRadius = 6f * resources.displayMetrics.density
+    private val handleHitRadius = 24f * resources.displayMetrics.density
+    private val minimumCropSide = 0.03f
+
+    private enum class Corner { NONE, TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         canvas.drawColor(Color.rgb(35, 40, 48))
         if (bitmap.isRecycled || width <= 0 || height <= 0) return
+
         val scale = min(width.toFloat() / bitmap.width, height.toFloat() / bitmap.height)
-        val w = bitmap.width * scale
-        val h = bitmap.height * scale
-        imageBounds.set((width - w) / 2f, (height - h) / 2f, (width + w) / 2f, (height + h) / 2f)
+        val imageWidth = bitmap.width * scale
+        val imageHeight = bitmap.height * scale
+        imageBounds.set(
+            (width - imageWidth) / 2f,
+            (height - imageHeight) / 2f,
+            (width + imageWidth) / 2f,
+            (height + imageHeight) / 2f
+        )
         canvas.drawBitmap(bitmap, null, imageBounds, imagePaint)
 
         val frame = normalizedToView(crop)
@@ -63,6 +78,7 @@ class CropSelectionView(context: Context, private val bitmap: Bitmap) : View(con
         canvas.drawRect(imageBounds.left, frame.top, frame.left, frame.bottom, shadePaint)
         canvas.drawRect(frame.right, frame.top, imageBounds.right, frame.bottom, shadePaint)
         canvas.drawRect(frame, borderPaint)
+
         drawHandle(canvas, frame.left, frame.top)
         drawHandle(canvas, frame.right, frame.top)
         drawHandle(canvas, frame.left, frame.bottom)
@@ -71,44 +87,49 @@ class CropSelectionView(context: Context, private val bitmap: Bitmap) : View(con
     }
 
     private fun drawHandle(canvas: Canvas, x: Float, y: Float) {
-        canvas.drawCircle(x, y, handleRadius, handleFill)
-        canvas.drawCircle(x, y, handleRadius, handleStroke)
+        canvas.drawCircle(x, y, handleRadius, handleFillPaint)
+        canvas.drawCircle(x, y, handleRadius, handleBorderPaint)
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                if (!imageBounds.contains(event.x, event.y)) return false
-                downX = event.x.coerceIn(imageBounds.left, imageBounds.right)
-                downY = event.y.coerceIn(imageBounds.top, imageBounds.bottom)
-                val frame = normalizedToView(crop)
-                gesture = chooseGesture(downX, downY, frame)
+                if (bitmap.isRecycled || !imageBounds.contains(event.x, event.y)) return false
+
+                dragStartX = event.x.coerceIn(imageBounds.left, imageBounds.right)
+                dragStartY = event.y.coerceIn(imageBounds.top, imageBounds.bottom)
                 startCrop.set(crop)
-                if (gesture == Gesture.NEW) {
-                    val p = viewToNormalized(downX, downY)
-                    crop.set(p.x, p.y, min(1f, p.x + 0.05f), min(1f, p.y + 0.05f))
+                activeCorner = findCorner(dragStartX, dragStartY, normalizedToView(crop))
+
+                // Match 0.18.1: touching outside a corner handle starts a
+                // fresh selection from the finger-down point.
+                if (activeCorner == Corner.NONE) {
+                    val start = viewToNormalized(dragStartX, dragStartY)
+                    crop.set(start.x, start.y, start.x, start.y)
                     startCrop.set(crop)
                 }
+
                 parent?.requestDisallowInterceptTouchEvent(true)
                 invalidate()
                 return true
             }
-            MotionEvent.ACTION_MOVE -> {
-                if (gesture == Gesture.MOVE || gesture == Gesture.NEW ||
-                    gesture == Gesture.TOP_LEFT || gesture == Gesture.TOP_RIGHT ||
-                    gesture == Gesture.BOTTOM_LEFT || gesture == Gesture.BOTTOM_RIGHT) {
-                    updateCrop(event.x, event.y)
-                    return true
+
+            MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP -> {
+                if (imageBounds.width() <= 0f || imageBounds.height() <= 0f) return true
+                updateSelection(
+                    event.x.coerceIn(imageBounds.left, imageBounds.right),
+                    event.y.coerceIn(imageBounds.top, imageBounds.bottom)
+                )
+                if (event.actionMasked == MotionEvent.ACTION_UP) {
+                    parent?.requestDisallowInterceptTouchEvent(false)
+                    performClick()
                 }
-            }
-            MotionEvent.ACTION_UP -> {
-                updateCrop(event.x, event.y)
-                parent?.requestDisallowInterceptTouchEvent(false)
-                performClick()
                 return true
             }
+
             MotionEvent.ACTION_CANCEL -> {
                 crop.set(startCrop)
+                activeCorner = Corner.NONE
                 parent?.requestDisallowInterceptTouchEvent(false)
                 invalidate()
                 return true
@@ -117,62 +138,59 @@ class CropSelectionView(context: Context, private val bitmap: Bitmap) : View(con
         return true
     }
 
-    private fun chooseGesture(x: Float, y: Float, frame: RectF): Gesture {
-        val corners = listOf(
-            Gesture.TOP_LEFT to PointF(frame.left, frame.top),
-            Gesture.TOP_RIGHT to PointF(frame.right, frame.top),
-            Gesture.BOTTOM_LEFT to PointF(frame.left, frame.bottom),
-            Gesture.BOTTOM_RIGHT to PointF(frame.right, frame.bottom)
+    private fun findCorner(x: Float, y: Float, frame: RectF): Corner {
+        val candidates = listOf(
+            Corner.TOP_LEFT to PointF(frame.left, frame.top),
+            Corner.TOP_RIGHT to PointF(frame.right, frame.top),
+            Corner.BOTTOM_LEFT to PointF(frame.left, frame.bottom),
+            Corner.BOTTOM_RIGHT to PointF(frame.right, frame.bottom)
         )
-        val nearest = corners.minByOrNull { (_, point) -> hypot(point.x - x, point.y - y) }
-        if (nearest != null && hypot(nearest.second.x - x, nearest.second.y - y) < hitRadius)
-            return nearest.first
-        // The default frame covers the whole image. In that initial state,
-        // a drag anywhere starts a fresh selection instead of trying to move
-        // the full-image frame (which cannot move).
-        val isFullImage = crop.left <= 0.001f && crop.top <= 0.001f &&
-            crop.right >= 0.999f && crop.bottom >= 0.999f
-        return if (isFullImage || !frame.contains(x, y)) Gesture.NEW else Gesture.MOVE
+        val nearest = candidates.minByOrNull { (_, point) -> hypot(point.x - x, point.y - y) }
+        return if (nearest != null &&
+            hypot(nearest.second.x - x, nearest.second.y - y) <= handleHitRadius
+        ) nearest.first else Corner.NONE
     }
 
-    private fun updateCrop(rawX: Float, rawY: Float) {
-        if (imageBounds.width() <= 0f || imageBounds.height() <= 0f) return
-        val point = viewToNormalized(
-            rawX.coerceIn(imageBounds.left, imageBounds.right),
-            rawY.coerceIn(imageBounds.top, imageBounds.bottom)
-        )
-        val dx = (rawX - downX) / imageBounds.width()
-        val dy = (rawY - downY) / imageBounds.height()
-        val r = startCrop
-        when (gesture) {
-            Gesture.MOVE -> {
-                val left = (r.left + dx).coerceIn(0f, 1f - r.width())
-                val top = (r.top + dy).coerceIn(0f, 1f - r.height())
-                crop.set(left, top, left + r.width(), top + r.height())
+    private fun updateSelection(rawX: Float, rawY: Float) {
+        val point = viewToNormalized(rawX, rawY)
+        if (activeCorner == Corner.NONE) {
+            val start = viewToNormalized(dragStartX, dragStartY)
+            crop.set(
+                min(start.x, point.x),
+                min(start.y, point.y),
+                max(start.x, point.x),
+                max(start.y, point.y)
+            )
+        } else {
+            val minX = minimumCropSide.coerceAtMost(startCrop.width())
+            val minY = minimumCropSide.coerceAtMost(startCrop.height())
+            when (activeCorner) {
+                Corner.TOP_LEFT -> crop.set(
+                    point.x.coerceIn(0f, startCrop.right - minX),
+                    point.y.coerceIn(0f, startCrop.bottom - minY),
+                    startCrop.right,
+                    startCrop.bottom
+                )
+                Corner.TOP_RIGHT -> crop.set(
+                    startCrop.left,
+                    point.y.coerceIn(0f, startCrop.bottom - minY),
+                    point.x.coerceIn(startCrop.left + minX, 1f),
+                    startCrop.bottom
+                )
+                Corner.BOTTOM_LEFT -> crop.set(
+                    point.x.coerceIn(0f, startCrop.right - minX),
+                    startCrop.top,
+                    startCrop.right,
+                    point.y.coerceIn(startCrop.top + minY, 1f)
+                )
+                Corner.BOTTOM_RIGHT -> crop.set(
+                    startCrop.left,
+                    startCrop.top,
+                    point.x.coerceIn(startCrop.left + minX, 1f),
+                    point.y.coerceIn(startCrop.top + minY, 1f)
+                )
+                Corner.NONE -> Unit
             }
-            Gesture.TOP_LEFT -> crop.set(
-                (r.left + dx).coerceIn(0f, r.right - minSide),
-                (r.top + dy).coerceIn(0f, r.bottom - minSide), r.right, r.bottom
-            )
-            Gesture.TOP_RIGHT -> crop.set(
-                r.left, (r.top + dy).coerceIn(0f, r.bottom - minSide),
-                (r.right + dx).coerceIn(r.left + minSide, 1f), r.bottom
-            )
-            Gesture.BOTTOM_LEFT -> crop.set(
-                (r.left + dx).coerceIn(0f, r.right - minSide), r.top,
-                r.right, (r.bottom + dy).coerceIn(r.top + minSide, 1f)
-            )
-            Gesture.BOTTOM_RIGHT -> crop.set(
-                r.left, r.top,
-                (r.right + dx).coerceIn(r.left + minSide, 1f),
-                (r.bottom + dy).coerceIn(r.top + minSide, 1f)
-            )
-            Gesture.NEW -> crop.set(
-                min(viewToNormalized(downX, downY).x, point.x),
-                min(viewToNormalized(downX, downY).y, point.y),
-                max(viewToNormalized(downX, downY).x, point.x),
-                max(viewToNormalized(downX, downY).y, point.y)
-            )
         }
         invalidate()
     }
@@ -184,7 +202,9 @@ class CropSelectionView(context: Context, private val bitmap: Bitmap) : View(con
 
     fun getNormalizedCrop(): RectF {
         val safe = RectF(crop)
-        if (safe.width() < 0.03f || safe.height() < 0.03f) return RectF(0f, 0f, 1f, 1f)
+        if (safe.width() < minimumCropSide || safe.height() < minimumCropSide) {
+            return RectF(0f, 0f, 1f, 1f)
+        }
         return safe
     }
 
