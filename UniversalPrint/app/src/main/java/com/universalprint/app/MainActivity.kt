@@ -102,7 +102,7 @@ class MainActivity : Activity() {
             runOnUiThread {
                 if (!isFinishing && count > 0) {
                     scanPrinters()
-                    status.text = status.text.toString() + "\\nکاتالوگ آنلاین بررسی شد؛ پروفایل‌های آفلاین همچنان در دسترس هستند."
+                    status.text = status.text.toString() + "\nکاتالوگ آنلاین بررسی شد؛ پروفایل‌های آفلاین همچنان در دسترس هستند."
                 }
             }
         }
