@@ -36,6 +36,7 @@ object PrinterProfileCatalog {
         val engineOption: String = "",
         val firmware: FirmwareAsset? = null,
         val requiresFirmware: Boolean = firmware != null,
+        val allowVendorSpecificBulkOut: Boolean = false,
         val source: String = "remote"
     )
 
@@ -155,6 +156,9 @@ object PrinterProfileCatalog {
                 }
                 if (builtIn.any { it.vendorId == vid && it.productId == pid }) continue
                 val requiresFirmware = item.optBoolean("requiresFirmware", firmware != null)
+                val allowVendorSpecificBulkOut = item.optBoolean("allowVendorSpecificBulkOut", false)
+                val knownZjStreamUsbIds = setOf(0x03F0 to 0x1317, 0x03F0 to 0x5D17, 0x03F0 to 0x942A)
+                if (allowVendorSpecificBulkOut && (engine != Engine.FOO2ZJS || (vid to pid) !in knownZjStreamUsbIds)) continue
                 parsed += Profile(
                     vendorId = vid,
                     productId = pid,
@@ -163,6 +167,7 @@ object PrinterProfileCatalog {
                     engineOption = option,
                     firmware = firmware,
                     requiresFirmware = requiresFirmware,
+                    allowVendorSpecificBulkOut = allowVendorSpecificBulkOut,
                     source = "remote"
                 )
             }
