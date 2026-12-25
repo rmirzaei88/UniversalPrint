@@ -42,16 +42,40 @@ object PrinterProfileCatalog {
         val source: String = "remote"
     )
 
-    // Keep only the proven 1020 identity in the APK. All other model identities
-    // are delivered by the online catalog so future additions require no APK edit.
+    // Offline baseline: exact USB IDs and only reviewed engines/firmware metadata.
+    // The online catalog may add newer profiles; these identities remain available
+    // on a fresh install with no network connection.
     private val builtIn = listOf(
+        Profile(0x03F0, 0x2B17, "HP LaserJet 1020", Engine.FOO2ZJS_HP1020, source = "built-in"),
         Profile(
-            vendorId = 0x03F0,
-            productId = 0x2B17,
-            model = "HP LaserJet 1020",
-            engine = Engine.FOO2ZJS_HP1020,
+            0x03F0, 0x3E17, "HP LaserJet P1006", Engine.FOO2XQX,
+            firmware = FirmwareAsset(
+                "sihpP1006.dl",
+                "https://github.com/Abez-B/bureprint/releases/download/v0.2.1/sihpP1006.dl",
+                "b9293c793ea8666b6ea9fd624c2bb1f00ef697c3e710cf1189396442df7ad2a2",
+                222891L, 222891L
+            ),
             source = "built-in"
-        )
+        ),
+        Profile(0x03F0, 0x5D17, "HP LaserJet P2035", Engine.FOO2ZJS,
+            engineOption = "-z1", allowVendorSpecificBulkOut = true, source = "built-in"),
+        Profile(
+            0x03F0, 0x002A, "HP LaserJet Pro P1102", Engine.FOO2ZJS,
+            engineOption = "-z2",
+            firmware = FirmwareAsset(
+                "sihpP1102.dl",
+                "https://raw.githubusercontent.com/kirolos-esmat/PrintBox/68b527524b5045ecab09c8e2f51236db97bc1203/app/src/main/assets/sihpP1102.dl",
+                "4eabcb0ec4761473b043d83b8586de1930868c20bccfecbd02f26edd9f54cc78",
+                226152L, 226152L
+            ),
+            requiresFirmware = true, source = "built-in"
+        ),
+        Profile(0x03F0, 0x1317, "HP LaserJet 1005", Engine.FOO2ZJS,
+            engineOption = "-z0", requiresFirmware = true,
+            allowVendorSpecificBulkOut = true, source = "built-in"),
+        Profile(0x03F0, 0x942A, "HP LaserJet Pro M12a", Engine.FOO2ZJS,
+            engineOption = "-z2", allowVendorSpecificBulkOut = true, source = "built-in"),
+        Profile(0x04A9, 0x18C3, "Canon PIXMA G3060", Engine.UNSUPPORTED, source = "built-in")
     )
 
     @Volatile private var downloadedProfiles: List<Profile> = emptyList()
