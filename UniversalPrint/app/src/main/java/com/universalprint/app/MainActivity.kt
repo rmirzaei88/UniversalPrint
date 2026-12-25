@@ -1049,7 +1049,7 @@ class MainActivity : Activity() {
             return
         }
         if (device.vendorId == 0x03F0 && device.productId == 0x1317) {
-            if (!savedHp1005FirmwareFile.isFile) { status.text = "فایل sihp1005.dl مخصوص HP LaserJet 1005 را از منبع معتبر وارد کن."; chooseFirmware(); return }
+            if (!savedHp1005FirmwareFile.isFile) { status.text = "فایل اصلی HP با نام sihp1005.img را وارد کن؛ برنامه اندازه و SHA-256 آن را بررسی و به sihp1005.dl تبدیل می‌کند."; chooseFirmware(); return }
             confirmHp1005FirmwareAndUpload(device, false)
             return
         }
@@ -1077,7 +1077,7 @@ class MainActivity : Activity() {
     private fun maybeAutoUploadHp1005Firmware(device: UsbDevice) {
         if (hp1005FirmwareTransferredThisSession || firmwareUploadInProgress) return
         if (!savedHp1005FirmwareFile.isFile) {
-            status.text = status.text.toString() + "\n\nبرای HP LaserJet 1005، فایل رسمی sihp1005.dl را یک‌بار از حافظه گوشی وارد کن؛ پس از آن در اتصال‌های بعدی خودکار ارسال می‌شود."
+            status.text = status.text.toString() + "\n\nبرای HP LaserJet 1005، فایل اصلی HP با نام sihp1005.img را وارد کن؛ برنامه آن را با SHA-256 بررسی و به sihp1005.dl تبدیل می‌کند. پس از آن در اتصال‌های بعدی خودکار ارسال می‌شود."
             return
         }
         confirmHp1005FirmwareAndUpload(device, true)
@@ -1091,7 +1091,7 @@ class MainActivity : Activity() {
         }
         android.app.AlertDialog.Builder(this)
             .setTitle("تأیید Firmware مدل HP 1005")
-            .setMessage("فایل انتخاب‌شده از نظر نام، اندازه و سربرگ HPDL بررسی می‌شود؛ اما SHA-256 رسمی برای آن نداریم. فقط در صورتی ادامه بده که فایل اصلی sihp1005.dl مخصوص HP LaserJet 1005 باشد، نه P1005 یا مدل دیگر. پس از تأیید، برنامه آن را در اتصال‌های بعدی خودکار ارسال می‌کند.")
+            .setMessage("فایل sihp1005.img اصلی با اندازه و SHA-256 رسمی بررسی و به قالب HPDL تبدیل می‌شود. اگر فایل .dl را مستقیماً وارد کرده‌ای، ساختار و checksum آن بررسی شده اما منشأ آن از روی فایل .dl به‌تنهایی قابل اثبات نیست. P1005 و HP 1005 کلاسیک دو مدل متفاوت‌اند. پس از تأیید، برنامه آن را در اتصال‌های بعدی خودکار ارسال می‌کند.")
             .setNegativeButton("لغو", null)
             .setPositiveButton("تأیید و ارسال") { _, _ ->
                 prefs.edit().putBoolean("hp1005_03f0_1317_confirmed", true).apply()
