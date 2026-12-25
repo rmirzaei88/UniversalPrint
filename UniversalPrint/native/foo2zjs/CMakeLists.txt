@@ -6,6 +6,7 @@ add_library(foo2zjs SHARED
     jbig.c
     jbig_ar.c
     foo2zjs_jni.c
+    hp1005_firmware_converter.c
 )
 add_library(foo2xqx SHARED
     ../foo2xqx/foo2xqx.c
