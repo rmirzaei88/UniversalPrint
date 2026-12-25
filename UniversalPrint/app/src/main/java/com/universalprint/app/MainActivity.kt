@@ -1011,7 +1011,7 @@ class MainActivity : Activity() {
         }
         if (device.vendorId == 0x03F0 && device.productId == 0x1317) {
             if (!savedHp1005FirmwareFile.isFile) { status.text = "فایل sihp1005.dl مخصوص HP LaserJet 1005 را از منبع معتبر وارد کن."; chooseFirmware(); return }
-            transferHp1005Firmware(device, false)
+            confirmHp1005FirmwareAndUpload(device, false)
             return
         }
         val asset = profile.firmware
@@ -1041,7 +1041,24 @@ class MainActivity : Activity() {
             status.text = status.text.toString() + "\n\nبرای HP LaserJet 1005، فایل رسمی sihp1005.dl را یک‌بار از حافظه گوشی وارد کن؛ پس از آن در اتصال‌های بعدی خودکار ارسال می‌شود."
             return
         }
-        transferHp1005Firmware(device, true)
+        confirmHp1005FirmwareAndUpload(device, true)
+    }
+
+    private fun confirmHp1005FirmwareAndUpload(device: UsbDevice, automatic: Boolean) {
+        val prefs = getSharedPreferences("firmware_import", Context.MODE_PRIVATE)
+        if (prefs.getBoolean("hp1005_03f0_1317_confirmed", false)) {
+            transferHp1005Firmware(device, automatic)
+            return
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("تأیید Firmware مدل HP 1005")
+            .setMessage("فایل انتخاب‌شده از نظر نام، اندازه و سربرگ HPDL بررسی می‌شود؛ اما SHA-256 رسمی برای آن نداریم. فقط در صورتی ادامه بده که فایل اصلی sihp1005.dl مخصوص HP LaserJet 1005 باشد، نه P1005 یا مدل دیگر. پس از تأیید، برنامه آن را در اتصال‌های بعدی خودکار ارسال می‌کند.")
+            .setNegativeButton("لغو", null)
+            .setPositiveButton("تأیید و ارسال") { _, _ ->
+                prefs.edit().putBoolean("hp1005_03f0_1317_confirmed", true).apply()
+                transferHp1005Firmware(device, automatic)
+            }
+            .show()
     }
 
     private fun transferHp1005Firmware(device: UsbDevice, automatic: Boolean) {
