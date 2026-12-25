@@ -647,7 +647,7 @@ class MainActivity : Activity() {
         // Keep the preview and all controls reachable on shorter phone screens.
         val previewScroll = ScrollView(this).apply {
             isFillViewport = true
-            addView(content, ScrollView.LayoutParams(-1, -2))
+            addView(content)
         }
         val dialog = android.app.AlertDialog.Builder(this)
             .setTitle(if (selectedImage) "پیش‌نمایش عکس" else "پیش‌نمایش PDF")
