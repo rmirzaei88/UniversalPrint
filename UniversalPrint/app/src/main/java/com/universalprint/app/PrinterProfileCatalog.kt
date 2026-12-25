@@ -3,6 +3,8 @@ package com.universalprint.app
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbConstants
 import org.json.JSONObject
+import org.json.JSONArray
+import android.content.Context
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
@@ -54,6 +56,70 @@ object PrinterProfileCatalog {
 
     @Volatile private var downloadedProfiles: List<Profile> = emptyList()
 
+    /** Restore the last successfully validated catalog so known printers remain usable offline. */
+    @Synchronized
+    fun loadCached(context: Context): Int {
+        return try {
+            val raw = context.getSharedPreferences("printer_catalog_cache", Context.MODE_PRIVATE)
+                .getString("profiles", null) ?: return downloadedProfiles.size
+            val array = JSONArray(raw)
+            val restored = mutableListOf<Profile>()
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                val vid = item.optInt("vendorId", -1)
+                val pid = item.optInt("productId", -1)
+                val model = item.optString("model").trim()
+                val engine = runCatching { Engine.valueOf(item.optString("engine")) }.getOrNull() ?: continue
+                if (vid !in 0..0xFFFF || pid !in 0..0xFFFF || model.isBlank() ||
+                    engine == Engine.FOO2ZJS_HP1020 || builtIn.any { it.vendorId == vid && it.productId == pid }) continue
+                val option = item.optString("engineOption").take(32)
+                if (engine == Engine.FOO2ZJS && option !in setOf("-z0", "-z1", "-z2", "-z3")) continue
+                if (engine != Engine.FOO2ZJS && option.isNotBlank()) continue
+                val fw = item.optJSONObject("firmware")
+                val asset = if (fw == null) null else {
+                    val fileName = fw.optString("fileName")
+                    val url = fw.optString("url")
+                    val sha = fw.optString("sha256").lowercase()
+                    val min = fw.optLong("minBytes", -1)
+                    val max = fw.optLong("maxBytes", -1)
+                    if (!fileName.matches(Regex("[A-Za-z0-9._-]{1,100}")) ||
+                        !url.startsWith("https://") || !sha.matches(Regex("[0-9a-f]{64}")) ||
+                        min <= 0 || max < min || max > MAX_FIRMWARE_BYTES) continue
+                    FirmwareAsset(fileName, url, sha, min, max)
+                }
+                val allowVendor = item.optBoolean("allowVendorSpecificBulkOut", false)
+                val known = setOf(0x03F0 to 0x1317, 0x03F0 to 0x5D17, 0x03F0 to 0x942A)
+                if (allowVendor && (engine != Engine.FOO2ZJS || (vid to pid) !in known)) continue
+                restored += Profile(vid, pid, model, engine, option, asset,
+                    item.optBoolean("requiresFirmware", asset != null), allowVendor, "cached")
+            }
+            downloadedProfiles = restored.distinctBy { it.vendorId to it.productId }
+            downloadedProfiles.size
+        } catch (_: Exception) {
+            downloadedProfiles.size
+        }
+    }
+
+    private fun persistCache(context: Context) {
+        val array = JSONArray()
+        downloadedProfiles.forEach { p ->
+            val item = JSONObject()
+                .put("vendorId", p.vendorId).put("productId", p.productId)
+                .put("model", p.model).put("engine", p.engine.name)
+                .put("engineOption", p.engineOption)
+                .put("requiresFirmware", p.requiresFirmware)
+                .put("allowVendorSpecificBulkOut", p.allowVendorSpecificBulkOut)
+            p.firmware?.let { fw ->
+                item.put("firmware", JSONObject().put("fileName", fw.fileName)
+                    .put("url", fw.url).put("sha256", fw.sha256)
+                    .put("minBytes", fw.minBytes).put("maxBytes", fw.maxBytes))
+            }
+            array.put(item)
+        }
+        context.getSharedPreferences("printer_catalog_cache", Context.MODE_PRIVATE)
+            .edit().putString("profiles", array.toString()).apply()
+    }
+
     fun find(device: UsbDevice): Profile? {
         val vid = device.vendorId
         val pid = device.productId
@@ -90,7 +156,7 @@ object PrinterProfileCatalog {
         }
 
     @Synchronized
-    fun refreshFromNetwork(): Int {
+    fun refreshFromNetwork(context: Context? = null): Int {
         var connection: HttpURLConnection? = null
         try {
             connection = (URL(CATALOG_URL).openConnection() as HttpURLConnection).apply {
@@ -172,6 +238,7 @@ object PrinterProfileCatalog {
                 )
             }
             downloadedProfiles = parsed.distinctBy { it.vendorId to it.productId }
+            context?.let { persistCache(it) }
         } catch (_: Exception) {
             // Preserve the last valid catalog if the network is unavailable.
         } finally {
