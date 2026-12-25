@@ -60,6 +60,8 @@ class MainActivity : Activity() {
     private val firmwareDownloaded = mutableSetOf<String>()
     private val firmwareTransferredProfiles = mutableSetOf<String>()
     private val savedFirmwareFile: File by lazy { File(filesDir, "firmware/sihp1020.dl") }
+    private val savedHp1005FirmwareFile: File by lazy { File(filesDir, "firmware/03F0_1317/sihp1005.dl") }
+    private var hp1005FirmwareTransferredThisSession = false
     private val permissionAction by lazy { "$packageName.USB_PERMISSION" }
 
     private val usbReceiver = object : BroadcastReceiver() {
@@ -75,6 +77,7 @@ class MainActivity : Activity() {
                     // Firmware is volatile in these printer families. A detach/reattach
                     // or power cycle must never inherit the previous transfer marker.
                     firmwareTransferredThisSession = false
+                    hp1005FirmwareTransferredThisSession = false
                     firmwareTransferredProfiles.clear()
                     scanPrinters()
                 }
@@ -155,7 +158,8 @@ class MainActivity : Activity() {
             status.text = "پشتیبانی مستقیم از Word در نسخه آینده اضافه می‌شود. فعلاً PDF یا عکس را انتخاب کنید."
         }
         page.addView(fileRow, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(4) })
-        addUiButton(page, "پیش‌نمایش و چاپ", true) { showPdfPreview() }
+        addUiButton(page, "پیش‌نمایش و چاپ USB", true) { showPdfPreview() }
+        addUiButton(page, "چاپ بی‌سیم / Mopria", false) { printPdfWithAndroidService() }
         addUiButton(page, "جستجوی پرینتر USB", false) { scanPrinters() }
         addUiButton(page, "تنظیمات بیشتر  ⚙", false) { showMoreSettings() }
         page.addView(TextView(this).apply { text = "Universal Print • اتصال USB با کابل OTG"; textSize = 11f; gravity = Gravity.CENTER; setTextColor(android.graphics.Color.rgb(128, 143, 160)); setPadding(0, dp(20), 0, 0) })
@@ -263,6 +267,7 @@ class MainActivity : Activity() {
                 if (profile.engineOption.isNotBlank()) append("تنظیم موتور: ${profile.engineOption}\n")
                 if (profile.firmware != null) append("Firmware اختصاصی: قابل دریافت آنلاین یا واردکردن آفلاین از حافظه گوشی\n")
                 else if (profile.requiresFirmware) append("Firmware این مدل لازم است، اما بسته معتبر آن هنوز در کاتالوگ موجود نیست.\n")
+                if (device.vendorId == 0x04A9 && device.productId == 0x18C3) append("این مدل از چاپ بی‌سیم Mopria/IPP پشتیبانی می‌کند؛ گوشی و چاپگر را به یک Wi‑Fi وصل کن و از دکمه چاپ بی‌سیم استفاده کن. مسیر USB مستقیم درایور جداگانه می‌خواهد.\\n")
                 append(when (profile.engine) {
                     PrinterProfileCatalog.Engine.FOO2ZJS_HP1020 -> "درایور مستقیم USB آماده است.\n"
                     PrinterProfileCatalog.Engine.FOO2ZJS -> "موتور foo2zjs آماده است؛ مسیر و خروجی این مدل باید روی دستگاه واقعی آزمایش شود.\n"
@@ -282,6 +287,7 @@ class MainActivity : Activity() {
         }
         if (usb.hasPermission(device)) {
             if (hp) maybeAutoUploadFirmware(device)
+            else if (device.vendorId == 0x03F0 && device.productId == 0x1317) maybeAutoUploadHp1005Firmware(device)
             else if (profile?.firmware != null) maybeAutoUploadProfileFirmware(device, profile)
         }
         // Read the standards-based IEEE-1284 identity in the background. This is
@@ -731,6 +737,18 @@ class MainActivity : Activity() {
             status.text = "ابتدا فایل PDF را انتخاب کنید."
             return
         }
+        if (selectedImage) {
+            try {
+                androidx.print.PrintHelper(this).apply {
+                    scaleMode = androidx.print.PrintHelper.SCALE_MODE_FIT
+                    colorMode = androidx.print.PrintHelper.COLOR_MODE_COLOR
+                }.printBitmap(jobName, uri)
+                status.text = "تصویر به سرویس چاپ اندروید تحویل شد. برای Canon G3060 چاپگر را از Mopria انتخاب کن."
+            } catch (e: Exception) {
+                status.text = "ارسال تصویر به سرویس چاپ اندروید ناموفق بود: ${e.message ?: "خطای نامشخص"}"
+            }
+            return
+        }
         val printManager = getSystemService(Context.PRINT_SERVICE) as PrintManager
         val jobName = "Universal Print - ${queryDisplayName(uri) ?: "document.pdf"}"
         val adapter = object : PrintDocumentAdapter() {
@@ -966,7 +984,8 @@ class MainActivity : Activity() {
             status.text = "برای این پرینتر پروفایل معتبر وجود ندارد؛ واردکردن Firmware متوقف شد."
             return
         }
-        if (profile.engine != PrinterProfileCatalog.Engine.FOO2ZJS_HP1020 && profile.firmware == null) {
+        val isHp1005 = profile.vendorId == 0x03F0 && profile.productId == 0x1317
+        if (profile.engine != PrinterProfileCatalog.Engine.FOO2ZJS_HP1020 && profile.firmware == null && !isHp1005) {
             status.text = "برای ${profile.model} هنوز نام، اندازه و SHA-256 فایل معتبر در کاتالوگ تعریف نشده؛ فایل ناشناس پذیرفته نمی‌شود."
             return
         }
@@ -989,6 +1008,11 @@ class MainActivity : Activity() {
             transferSavedFirmware(device, false)
             return
         }
+        if (device.vendorId == 0x03F0 && device.productId == 0x1317) {
+            if (!savedHp1005FirmwareFile.isFile) { status.text = "فایل sihp1005.dl مخصوص HP LaserJet 1005 را از منبع معتبر وارد کن."; chooseFirmware(); return }
+            transferHp1005Firmware(device, false)
+            return
+        }
         val asset = profile.firmware
         if (asset == null) { status.text = "برای ${profile.model} بسته Firmware در کاتالوگ معتبر تعریف نشده است؛ فایل مدل دیگری را ارسال نکن."; return }
         val key = "%04X_%04X".format(device.vendorId, device.productId)
@@ -1006,6 +1030,33 @@ class MainActivity : Activity() {
                     firmwareTransferredProfiles.add(key)
                 }
                 status.text = result.getOrNull() ?: "ارسال بسته ناموفق بود: ${result.exceptionOrNull()?.message ?: "خطای نامشخص"}"
+            }
+        }
+    }
+
+    private fun maybeAutoUploadHp1005Firmware(device: UsbDevice) {
+        if (hp1005FirmwareTransferredThisSession || firmwareUploadInProgress) return
+        if (!savedHp1005FirmwareFile.isFile) {
+            status.text = status.text.toString() + "\\n\\nبرای HP LaserJet 1005، فایل رسمی sihp1005.dl را یک‌بار از حافظه گوشی وارد کن؛ پس از آن در اتصال‌های بعدی خودکار ارسال می‌شود."
+            return
+        }
+        transferHp1005Firmware(device, true)
+    }
+
+    private fun transferHp1005Firmware(device: UsbDevice, automatic: Boolean) {
+        if (firmwareUploadInProgress || hp1005FirmwareTransferredThisSession) return
+        firmwareUploadInProgress = true
+        status.text = if (automatic) "Firmware مخصوص HP 1005 پیدا شد؛ در حال ارسال..." else "در حال ارسال Firmware مخصوص HP 1005؛ کابل را جدا نکن."
+        worker.execute {
+            val result = try {
+                usb.uploadHp1005Firmware(device, savedHp1005FirmwareFile) { sent ->
+                    runOnUiThread { status.text = "ارسال Firmware HP 1005: $sent بایت" }
+                }
+            } catch (e: Exception) { "ارسال Firmware ناموفق بود: ${e.message ?: "خطای نامشخص"}" }
+            runOnUiThread {
+                firmwareUploadInProgress = false
+                if (result.startsWith("ارسال Firmware HP 1005 با موفقیت")) hp1005FirmwareTransferredThisSession = true
+                status.text = (if (automatic) "ارسال خودکار HP 1005\\n" else "") + result
             }
         }
     }
@@ -1306,6 +1357,27 @@ class MainActivity : Activity() {
                         firmwareTransferredThisSession = false
                         status.text = "Firmware مدل 1020 ذخیره شد؛ پس از اتصال، ارسال آفلاین انجام می‌شود."
                         if (usb.hasPermission(device)) maybeAutoUploadFirmware(device)
+                    } else if (profile.vendorId == 0x03F0 && profile.productId == 0x1317) {
+                        if (pickedName == null || !pickedName.equals("sihp1005.dl", ignoreCase = true))
+                            throw IOException("نام فایل باید دقیقاً sihp1005.dl باشد؛ فایل P1005 یا 1020 قابل‌قبول نیست.")
+                        val directory = savedHp1005FirmwareFile.parentFile ?: throw IOException("مسیر ذخیره‌سازی نامعتبر است.")
+                        if (!directory.exists() && !directory.mkdirs()) throw IOException("ساخت پوشه Firmware ناموفق بود.")
+                        val temp = File(directory, "sihp1005.dl.import")
+                        contentResolver.openInputStream(uri)?.use { input ->
+                            FileOutputStream(temp).use { output -> input.copyTo(output); output.fd.sync() }
+                        } ?: throw IOException("خواندن فایل انتخاب‌شده ناموفق بود")
+                        val header = byteArrayOf(0x1b,0x25,0x2d,0x31,0x32,0x33,0x34,0x35,0x58,0x40,0x50,0x4a,0x4c)
+                        val prefix = ByteArray(header.size)
+                        val headerOk = FileInputStream(temp).use { it.read(prefix) == header.size && prefix.contentEquals(header) }
+                        if (temp.length() !in MIN_FIRMWARE_BYTES..MAX_FIRMWARE_BYTES || !headerOk) {
+                            temp.delete()
+                            throw IOException("ساختار HPDL یا اندازه فایل معتبر نیست. فایل باید sihp1005.dl باشد، نه فایل خام IMG یا Firmware مدل دیگر.")
+                        }
+                        if (savedHp1005FirmwareFile.exists() && !savedHp1005FirmwareFile.delete()) { temp.delete(); throw IOException("جایگزینی Firmware قبلی ناموفق بود.") }
+                        if (!temp.renameTo(savedHp1005FirmwareFile)) throw IOException("ذخیره Firmware ناموفق بود.")
+                        hp1005FirmwareTransferredThisSession = false
+                        status.text = "فایل HPDL با نام، اندازه و سربرگ مورد انتظار ذخیره شد. توجه: SHA-256 رسمی برای HP1005 در کاتالوگ موجود نیست؛ فقط فایل منبع معتبر را وارد کن."
+                        if (usb.hasPermission(device)) maybeAutoUploadHp1005Firmware(device)
                     } else {
                         val asset = profile.firmware ?: throw IOException("برای این مدل Firmware معتبر تعریف نشده است.")
                         if (pickedName == null || !pickedName.equals(asset.fileName, ignoreCase = true))
