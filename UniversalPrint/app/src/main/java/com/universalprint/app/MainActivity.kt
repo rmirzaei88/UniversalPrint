@@ -263,7 +263,8 @@ class MainActivity : Activity() {
                     else "مدل چاپگر در کاتالوگ شناسایی نشد.\n")
             }
             append("تعداد رابط‌ها: ${device.interfaceCount}\nنقاط اتصال (Endpoint): ${endpoints.size}\n")
-            append(endpoints.joinToString("\n") { "IF ${it.interfaceId} / ${it.direction} / ${it.type} / آدرس ${it.endpointAddress}" })
+            append(endpoints.joinToString("\n") { "IF ${it.interfaceId} / کلاس ${it.interfaceClass} / ${it.direction} / ${it.type} / آدرس ${it.endpointAddress}" })
+            if (!printerClass) append("\n\nاین دستگاه رابط استاندارد Printer Class (کلاس ۷) ندارد. شناسایی USB انجام شده، اما ارسال داده چاپ تا تأیید رابط سازگار متوقف می‌ماند.")
         }
         if (usb.hasPermission(device)) {
             if (hp) maybeAutoUploadFirmware(device)
@@ -1086,7 +1087,9 @@ class MainActivity : Activity() {
             status.text = "موتور انتخاب‌شده در این نسخه از برنامه نصب نشده است."
             return
         }
-        val hasBulkOut = usb.inspect(device).any { it.type == "BULK" && it.direction == "OUT" }
+        val hasBulkOut = usb.inspect(device).any {
+            it.interfaceClass == 7 && it.type == "BULK" && it.direction == "OUT"
+        }
         val route = PrintRouteResolver.resolve(
             PrintRouteRequest(
                 identity = PrinterIdentity(device.vendorId, device.productId, device.manufacturerName, device.productName),
