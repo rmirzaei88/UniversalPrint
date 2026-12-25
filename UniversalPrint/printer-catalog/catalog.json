@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 11,
+  "catalogVersion": 12,
   "profiles": [
     {
       "vendorId": 1008,
@@ -20,8 +20,7 @@
       "productId": 23831,
       "model": "HP LaserJet P2035",
       "engine": "FOO2ZJS",
-      "engineOption": "-z1",
-      "requiresFirmware": true
+      "engineOption": "-z1"
     },
     {
       "vendorId": 1008,
@@ -69,8 +68,7 @@
       "productId": 37930,
       "model": "HP LaserJet Pro M12a",
       "engine": "FOO2ZJS",
-      "engineOption": "-z2",
-      "requiresFirmware": true
+      "engineOption": "-z2"
     },
     {
       "vendorId": 1193,
