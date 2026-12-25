@@ -127,7 +127,12 @@ class CropSelectionView(context: Context, private val bitmap: Bitmap) : View(con
         val nearest = corners.minByOrNull { (_, point) -> hypot(point.x - x, point.y - y) }
         if (nearest != null && hypot(nearest.second.x - x, nearest.second.y - y) < hitRadius)
             return nearest.first
-        return if (frame.contains(x, y)) Gesture.MOVE else Gesture.NEW
+        // The default frame covers the whole image. In that initial state,
+        // a drag anywhere starts a fresh selection instead of trying to move
+        // the full-image frame (which cannot move).
+        val isFullImage = crop.left <= 0.001f && crop.top <= 0.001f &&
+            crop.right >= 0.999f && crop.bottom >= 0.999f
+        return if (isFullImage || !frame.contains(x, y)) Gesture.NEW else Gesture.MOVE
     }
 
     private fun updateCrop(rawX: Float, rawY: Float) {
