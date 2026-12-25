@@ -356,6 +356,17 @@ class UsbPrinterManager(context: Context) {
                 }
             }
             if (stagedBytes == 0L) return "فایل Firmware خالی است؛ چیزی ارسال نشد."
+            if (stagedBytes !in 100L * 1024L..256L * 1024L)
+                return "اندازه Firmware مدل 1020 معتبر نیست؛ هیچ داده‌ای به چاپگر ارسال نشد."
+            val hpdlHeader = byteArrayOf(
+                0x1b, 0x25, 0x2d, 0x31, 0x32, 0x33, 0x34, 0x35, 0x58, 0x40, 0x50, 0x4a, 0x4c
+            )
+            val prefix = ByteArray(hpdlHeader.size)
+            val headerOk = FileInputStream(stagedFirmware).use {
+                it.read(prefix) == hpdlHeader.size && prefix.contentEquals(hpdlHeader)
+            }
+            if (!headerOk)
+                return "سربرگ HPDL فایل Firmware مدل 1020 معتبر نیست؛ هیچ داده‌ای به چاپگر ارسال نشد."
 
             val connection = open(device) ?: return "باز کردن USB ناموفق بود؛ مجوز اتصال را بررسی کنید."
             try {
