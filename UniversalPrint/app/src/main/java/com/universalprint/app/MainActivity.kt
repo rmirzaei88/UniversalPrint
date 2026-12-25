@@ -735,9 +735,10 @@ class MainActivity : Activity() {
     private fun printPdfWithAndroidService() {
         val uri = selectedPdf
         if (uri == null) {
-            status.text = "ابتدا فایل PDF را انتخاب کنید."
+            status.text = "ابتدا فایل PDF یا عکس را انتخاب کنید."
             return
         }
+        val jobName = "Universal Print - ${queryDisplayName(uri) ?: if (selectedImage) "image" else "document.pdf"}"
         if (selectedImage) {
             try {
                 androidx.print.PrintHelper(this).apply {
@@ -751,7 +752,6 @@ class MainActivity : Activity() {
             return
         }
         val printManager = getSystemService(Context.PRINT_SERVICE) as PrintManager
-        val jobName = "Universal Print - ${queryDisplayName(uri) ?: "document.pdf"}"
         val adapter = object : PrintDocumentAdapter() {
             override fun onLayout(
                 oldAttributes: PrintAttributes?,
