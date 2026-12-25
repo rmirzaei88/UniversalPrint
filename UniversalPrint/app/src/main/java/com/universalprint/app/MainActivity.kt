@@ -49,6 +49,7 @@ class MainActivity : Activity() {
     private var selectedImageCrop: RectF? = null
     private var selectedFirmware: Uri? = null
     private var firmwarePickerProfile: PrinterProfileCatalog.Profile? = null
+    private var firmwareImportOffline = false
     private var rasterSummary: String? = null
     private val worker = Executors.newSingleThreadExecutor()
     private var selectedDevice: UsbDevice? = null
@@ -185,6 +186,7 @@ class MainActivity : Activity() {
             "آزمایش دستی USB",
             "دریافت Firmware پرینتر متصل",
             "واردکردن Firmware از حافظه گوشی",
+            "افزودن آفلاین Firmware برای مدل دلخواه",
             "ارسال مجدد Firmware",
             "بررسی فایل PDF",
             "آماده‌سازی تصویر ۶۰۰dpi",
@@ -197,10 +199,11 @@ class MainActivity : Activity() {
                     0 -> testUsbAccess()
                     1 -> downloadSelectedPrinterFirmware()
                     2 -> chooseFirmware()
-                    3 -> uploadFirmware()
-                    4 -> inspectPdf()
-                    5 -> preparePdfRaster()
-                    6 -> printPdfWithAndroidService()
+                    3 -> chooseFirmwareOffline()
+                    4 -> uploadFirmware()
+                    5 -> inspectPdf()
+                    6 -> preparePdfRaster()
+                    7 -> printPdfWithAndroidService()
                 }
             }
             .setNegativeButton("بستن", null)
@@ -990,7 +993,43 @@ class MainActivity : Activity() {
             status.text = "برای ${profile.model} هنوز نام، اندازه و SHA-256 فایل معتبر در کاتالوگ تعریف نشده؛ فایل ناشناس پذیرفته نمی‌شود."
             return
         }
+        launchFirmwarePicker(profile, offline = false)
+    }
+
+    /** Preload a verified model-specific package without attaching that printer. */
+    private fun chooseFirmwareOffline() {
+        val profiles = PrinterProfileCatalog.firmwareImportProfiles()
+        if (profiles.isEmpty()) {
+            status.text = "در کاتالوگ فعلی Firmware قابل ورود وجود ندارد."
+            return
+        }
+        val labels = profiles.map { profile ->
+            val file = firmwareStorageFile(profile)
+            val state = if (file?.isFile == true) "ذخیره‌شده آفلاین" else "نیازمند ورود فایل"
+            "${profile.model} — $state"
+        }.toTypedArray()
+        android.app.AlertDialog.Builder(this)
+            .setTitle("انتخاب مدل برای افزودن Firmware آفلاین")
+            .setItems(labels) { _, index -> launchFirmwarePicker(profiles[index], offline = true) }
+            .setNegativeButton("انصراف", null)
+            .show()
+    }
+
+    private fun firmwareStorageFile(profile: PrinterProfileCatalog.Profile): File? {
+        return when {
+            profile.engine == PrinterProfileCatalog.Engine.FOO2ZJS_HP1020 -> savedFirmwareFile
+            profile.vendorId == 0x03F0 && profile.productId == 0x1317 -> savedHp1005FirmwareFile
+            profile.firmware != null -> File(
+                filesDir,
+                "firmware/%04X_%04X/%s".format(profile.vendorId, profile.productId, profile.firmware.fileName)
+            )
+            else -> null
+        }
+    }
+
+    private fun launchFirmwarePicker(profile: PrinterProfileCatalog.Profile, offline: Boolean) {
         firmwarePickerProfile = profile
+        firmwareImportOffline = offline
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
@@ -1352,11 +1391,13 @@ class MainActivity : Activity() {
                 status.text = "$kind انتخاب شد: ${queryDisplayName(uri) ?: uri.lastPathSegment}\nصفحه روی کاغذ A4 و بدون برش تنظیم می‌شود."
             } else {
                 val profile = firmwarePickerProfile
-                val device = selectedDevice
-                if (profile == null || device == null ||
-                    profile.vendorId != device.vendorId || profile.productId != device.productId) {
-                    status.text = "پرینتر هنگام انتخاب فایل تغییر کرده است؛ دوباره مدل را انتخاب کن."
+                val device = selectedDevice?.takeIf {
+                    profile != null && profile.vendorId == it.vendorId && profile.productId == it.productId
+                }
+                if (profile == null || (!firmwareImportOffline && device == null)) {
+                    status.text = "مدل پرینتر معتبر نیست یا اتصال هنگام انتخاب فایل تغییر کرده است."
                     firmwarePickerProfile = null
+                    firmwareImportOffline = false
                     return
                 }
                 val pickedName = queryDisplayName(uri)
@@ -1377,7 +1418,7 @@ class MainActivity : Activity() {
                         if (!temp.renameTo(savedFirmwareFile)) throw IOException("ذخیره Firmware ناموفق بود.")
                         firmwareTransferredThisSession = false
                         status.text = "Firmware مدل 1020 ذخیره شد؛ پس از اتصال، ارسال آفلاین انجام می‌شود."
-                        if (usb.hasPermission(device)) maybeAutoUploadFirmware(device)
+                        if (!firmwareImportOffline && device != null && usb.hasPermission(device)) maybeAutoUploadFirmware(device)
                     } else if (profile.vendorId == 0x03F0 && profile.productId == 0x1317) {
                         if (pickedName == null || !pickedName.equals("sihp1005.dl", ignoreCase = true))
                             throw IOException("نام فایل باید دقیقاً sihp1005.dl باشد؛ فایل P1005 یا 1020 قابل‌قبول نیست.")
@@ -1398,7 +1439,7 @@ class MainActivity : Activity() {
                         if (!temp.renameTo(savedHp1005FirmwareFile)) throw IOException("ذخیره Firmware ناموفق بود.")
                         hp1005FirmwareTransferredThisSession = false
                         status.text = "فایل HPDL با نام، اندازه و سربرگ مورد انتظار ذخیره شد. توجه: SHA-256 رسمی برای HP1005 در کاتالوگ موجود نیست؛ فقط فایل منبع معتبر را وارد کن."
-                        if (usb.hasPermission(device)) maybeAutoUploadHp1005Firmware(device)
+                        if (!firmwareImportOffline && device != null && usb.hasPermission(device)) maybeAutoUploadHp1005Firmware(device)
                     } else {
                         val asset = profile.firmware ?: throw IOException("برای این مدل Firmware معتبر تعریف نشده است.")
                         if (pickedName == null || !pickedName.equals(asset.fileName, ignoreCase = true))
@@ -1424,14 +1465,18 @@ class MainActivity : Activity() {
                         if (!temp.renameTo(destination)) throw IOException("ذخیره Firmware ناموفق بود.")
                         firmwareTransferredProfiles.remove(key)
                         status.text = "Firmware تأییدشده ${profile.model} ذخیره شد؛ از این پس ارسال آن بدون اینترنت انجام می‌شود."
-                        if (usb.hasPermission(device)) maybeAutoUploadProfileFirmware(device, profile)
+                        if (!firmwareImportOffline && device != null && usb.hasPermission(device)) maybeAutoUploadProfileFirmware(device, profile)
                     }
                 } catch (e: Exception) {
                     status.text = "واردکردن Firmware ناموفق بود: ${e.message ?: "خطای نامشخص"}"
                 } finally {
                     firmwarePickerProfile = null
+                    firmwareImportOffline = false
                 }
             }
+        } else if (requestCode == REQUEST_FIRMWARE) {
+            firmwarePickerProfile = null
+            firmwareImportOffline = false
         }
     }
 
