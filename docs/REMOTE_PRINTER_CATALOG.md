@@ -24,13 +24,11 @@ Example for a foo2zjs model:
 
 ## Firmware safety
 
-Firmware is downloaded only after the user selects the firmware action. The app enforces HTTPS, a bounded file size, an exact SHA-256 digest, and a model-specific filename before any upload. Upload is allowed only when the attached USB device still matches the profile. Never reuse another model's firmware or invent a digest.
+Firmware can be downloaded after the user selects the firmware action, or imported from a local file through Android's document picker. An imported package is copied into app-private storage and remains available offline. For catalog-pinned assets the app enforces HTTPS, a bounded file size, an exact SHA-256 digest, and a model-specific filename before upload. HP 1005 is currently a deliberate exception: its local import checks the exact filename, HPDL header, size range, and requires explicit user confirmation because no trusted digest is pinned. Upload is allowed only when the attached USB device still matches the profile. Never reuse another model's firmware or invent a digest. No binary .dl files are currently bundled in the repository/APK; an offline package must first be imported or downloaded once.
 
 ### HP LaserJet P1006 firmware
 
-The upstream OpenPrinting foo2zjs installation documentation identifies the P1006 firmware payload as `sihpP1006.dl` under the foo2xqx firmware set. This confirms the model-specific filename, but it does not by itself provide a verified, redistributable HTTPS binary with a known digest for this Android catalog.
-
-The P1006 profile is therefore recognition-only (`UNSUPPORTED`) and remains without a `firmware` asset. Printing stays disabled until a trusted binary source is obtained and its exact size and SHA-256 are independently verified. Do not substitute `sihp1020.dl`, `sihpP1005.dl`, or a firmware file for another printer. The upstream project also notes that some vendor-supplied firmware packages need conversion to the downloadable `.dl` format; do not assume an arbitrary `.img` or `.acl` file can be sent directly.
+The current P1006 profile uses the `FOO2XQX` engine and pins the model-specific `sihpP1006.dl` asset with an exact SHA-256 and exact size bounds. The app verifies the downloaded or locally imported bytes before storage and upload. The asset is not bundled in the APK, so a first download or local import is required; after that, the saved package can be reused offline. Do not substitute `sihp1020.dl`, `sihp1005.dl`, or firmware for another printer. Upstream notes that some vendor-supplied firmware packages need conversion to the downloadable `.dl` format; do not assume an arbitrary `.img` or `.acl` file can be sent directly.
 
 References:
 - OpenPrinting SpliX supported models and ML-2160 PPD: https://github.com/OpenPrinting/splix
@@ -56,8 +54,8 @@ A new engine implementation still requires a reviewed app update. The app does n
 
 - HP LaserJet 1020: built-in identity and legacy print/firmware path retained as the regression baseline.
 - HP LaserJet P2035: catalog profile and foo2zjs `-z1` conversion route are present; physical printing has not been verified in this project.
-- HP LaserJet Pro P1102: catalog profile and foo2zjs `-z2` conversion route are present; physical printing has not been verified. Smart Install/virtual-CD interfaces may require additional USB mode handling.
-- HP LaserJet P1006: catalog identity is present for recognition only (`UNSUPPORTED`). The upstream firmware filename is known (`sihpP1006.dl`), but no verified binary with exact digest and size bounds is published; no print route is enabled.
+- HP LaserJet Pro P1102: catalog profile and foo2zjs `-z2` conversion route are present. No separate startup firmware requirement is documented by upstream foo2zjs for this model; physical printing and Smart Install/virtual-CD USB mode handling remain unverified.
+- HP LaserJet P1006: `FOO2XQX` route and pinned `sihpP1006.dl` metadata (exact SHA-256 and size) are present. The binary is not bundled; it must be downloaded or imported once. Physical printing remains unverified.
 - Brother HL-1450: catalog profile uses the shipped PostScript Level 2 encoder, based on Brother's official specification listing PostScript Level II emulation. The USB identity is already present in the catalog; confirm it against the attached device's IEEE-1284 ID before sending. Physical USB printing still requires a real-device test.
 - Canon LBP2900 (CAPT): recognition-only. CAPT is a proprietary host-driven protocol and is not interchangeable with PCL or PostScript.
 - Samsung ML-2160 (SPL): recognition-only. OpenPrinting SpliX includes an ML-2160 PPD and lists the model as supported by its QPDL pipeline. The upstream SpliX driver consumes CUPS Raster and depends on CUPS/libcups and libjbig. This Android project currently has no SpliX/CUPS-Raster encoder. The existing `FOO2XQX` engine emits HP ZjStream (`XQX`), not Samsung QPDL, and must not be reused for ML-2160. The separate `foo2qpdl` utility documents only specific model families/options and does not establish ML-2160 compatibility. Therefore the profile remains `UNSUPPORTED` until a dedicated QPDL engine is ported, built, tested against reference streams, and physically validated.
@@ -73,20 +71,20 @@ USB recognition, converter availability, and successful byte transfer are not pr
 | Model | USB VID:PID | Engine route | Firmware state | Release status |
 |---|---:|---|---|---|
 | HP LaserJet 1005 (not P1005) | 03F0:1317 | foo2zjs `-z0` | Required; exact redistributable payload and SHA-256 not verified | Recognized; print gated |
-| HP LaserJet P2035 | 03F0:5D17 | foo2zjs `-z1` | Required by the foo2zjs family guidance; no verified package in this catalog | Recognized; print gated |
-| HP LaserJet Pro P1102 | 03F0:002A | foo2zjs `-z2` | Required; no verified package in this catalog | Recognized; print gated |
-| HP LaserJet Pro M12a | 03F0:942A | foo2zjs `-z2` | Required; no verified package in this catalog | Recognized; print gated |
+| HP LaserJet P2035 | 03F0:5D17 | foo2zjs `-z1` | No separate startup firmware requirement documented upstream | Recognized; physical print test pending |
+| HP LaserJet Pro P1102 | 03F0:002A | foo2zjs `-z2` | No separate startup firmware requirement documented upstream | Recognized; physical print / Smart Install test pending |
+| HP LaserJet Pro M12a | 03F0:942A | foo2zjs `-z2` candidate | No verified separate firmware requirement; exact model route still needs validation | Recognized; physical print / Smart Install test pending |
 | Canon PIXMA G3060 | 04A9:18C3 | Canon IJ proprietary driver not shipped | No firmware package used by this app | Recognized only; print unsupported |
 
 ### Why these routes differ
 
 - foo2zjs upstream identifies HP 1005 as model 0, HP P2035 as model 1, and HP Pro P1102 / M12a as model 2. The Android JNI wrapper previously allowed only model values 1–3; version 0.18.2 adds model 0 without changing the existing 1020 model-1 path.
-- The foo2zjs documentation lists model-specific HP firmware payloads and warns that relevant HP host-based models need firmware loaded after power-on. A filename mention is not enough to publish an asset: this catalog requires a trusted HTTPS source, exact byte-size bounds, and a verified SHA-256. No placeholder digest or another model's firmware is accepted.
+- Upstream foo2zjs documents mandatory power-on firmware loading for HP LaserJet 1000/1005/1018/1020 and P1005/P1006/P1007/P1008/P1505. It does not list P2035 or P1102 in that firmware-required group; these use the ZjStream engine route without a separate startup firmware package. M12a is not explicitly named in the upstream model list, so its -z2 mapping remains a candidate pending physical validation. A filename mention is not enough to publish an asset: this catalog requires a trusted HTTPS source, exact byte-size bounds, and a verified SHA-256. No placeholder digest or another model's firmware is accepted.
 - The current app does not ship Canon's proprietary IJ printer engine. Canon's Linux driver listing for G3060 does not make that binary Android-compatible. Therefore G3060 is registered for USB identification only; the app must not send it ZjStream, XQX, or generic PCL data.
 
 ### Physical validation still required
 
-The catalog and native route describe the intended conversion format; they do not prove the real printer accepts it. For each new HP model, test USB enumeration, firmware transfer after a cold power cycle, one-page PDF, multi-page PDF, image, portrait/landscape, and recovery after cable interruption. Keep HP 1006 and HP 1020 as regression tests on every build. Canon G3060 needs a dedicated Canon IJ-compatible Android engine before any direct USB print test can be enabled.
+The catalog and native route describe the intended conversion format; they do not prove the real printer accepts it. For HP 1005, HP 1006, and HP 1020, test the model-correct firmware transfer after a cold power cycle. For P2035, P1102, and M12a, test USB enumeration/interface selection and print output without sending an unrelated firmware file. For every model, test one-page PDF, multi-page PDF, image, portrait/landscape, and recovery after cable interruption. Keep HP 1006 and HP 1020 as regression tests on every build. Canon G3060 needs a dedicated Canon IJ-compatible Android engine before any direct USB print test can be enabled.
 
 Sources used for this assessment:
 - OpenPrinting foo2zjs driver support and firmware notes: https://openprinting.github.io/foomatic/driver/foo2zjs
