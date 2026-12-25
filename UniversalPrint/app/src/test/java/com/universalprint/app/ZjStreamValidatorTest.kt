@@ -14,7 +14,7 @@ class ZjStreamValidatorTest {
     @Test
     fun rejectsMissingMagic() {
         val bytes = validStream()
-        bytes[0] = 0
+        bytes[bytes.indexOf('J'.code.toByte())] = 0
         assertFalse(ZjStreamValidator.validateBytes(bytes))
     }
 
