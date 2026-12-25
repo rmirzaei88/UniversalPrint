@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 13,
+  "catalogVersion": 14,
   "profiles": [
     {
       "vendorId": 1008,
@@ -55,6 +55,15 @@
       "engine": "FOO2ZJS",
       "engineOption": "-z0",
       "requiresFirmware": true,
+      "firmwareImport": {
+        "sourcePackageUrl": "https://ftp.hp.com/pub/softlib/software2/COL2222/lj-10067-2/lj1005hostbased-en.exe",
+        "sourceImageFileName": "sihp1005.img",
+        "sourceImageBytes": 116892,
+        "sourceImageSha256": "638b9ad4a2cf6888208926ef7c7de073da8ba4cded25d31000a585c4526a9ca1",
+        "outputFileName": "sihp1005.dl",
+        "outputBytes": 116925,
+        "converter": "OpenPrinting arm2hpdl HP ELF download envelope"
+      },
       "allowVendorSpecificBulkOut": true
     },
     {
