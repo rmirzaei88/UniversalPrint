@@ -280,6 +280,48 @@ class UsbPrinterManager(context: Context) {
             } finally { connection.releaseInterface(intf) }
         } finally { connection.close() }
     }
+    /** Uploads HP LaserJet 1005 firmware only to its exact reviewed USB identity. */
+    fun uploadHp1005Firmware(device: UsbDevice, file: File, onProgress: (Long) -> Unit): String {
+        if (device.vendorId != 0x03F0 || device.productId != 0x1317)
+            return "Firmware HP 1005 فقط برای شناسه USB دقیق 03F0:1317 مجاز است."
+        if (file.name != "sihp1005.dl" || !file.isFile || file.length() !in 100L * 1024L..256L * 1024L)
+            return "فایل باید sihp1005.dl با اندازه معتبر باشد؛ انتقال متوقف شد."
+        val signature = byteArrayOf(0x1b,0x25,0x2d,0x31,0x32,0x33,0x34,0x35,0x58,0x40,0x50,0x4a,0x4c)
+        val prefix = ByteArray(signature.size)
+        if (FileInputStream(file).use { it.read(prefix) != signature.size || !prefix.contentEquals(signature) })
+            return "سربرگ HPDL فایل معتبر نیست؛ هیچ داده‌ای ارسال نشد."
+        val profile = PrinterProfileCatalog.find(device)
+            ?: return "پروفایل HP 1005 پیدا نشد؛ انتقال متوقف شد."
+        val connection = open(device) ?: return "مجوز یا اتصال USB در دسترس نیست."
+        try {
+            val route = findBulkOutRoute(device, profile)
+                ?: return "مسیر Bulk OUT تأییدشده برای HP 1005 پیدا نشد."
+            val intf = route.first
+            val endpoint = route.second
+            if (!connection.claimInterface(intf, true)) return "دسترسی به رابط USB ناموفق بود."
+            try {
+                var total = 0L
+                FileInputStream(file).buffered().use { input ->
+                    val buffer = ByteArray(16 * 1024)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        if (count == 0) continue
+                        var offset = 0
+                        while (offset < count) {
+                            val sent = connection.bulkTransfer(endpoint, buffer, offset, count - offset, 30000)
+                            if (sent <= 0) return "انتقال Firmware HP 1005 پس از $total بایت متوقف شد (کد $sent)."
+                            offset += sent
+                            total += sent
+                            onProgress(total)
+                        }
+                    }
+                }
+                return "ارسال Firmware HP 1005 با موفقیت به پایان رسید: $total بایت؛ چاپ فیزیکی باید آزمایش شود."
+            } finally { connection.releaseInterface(intf) }
+        } finally { connection.close() }
+    }
+
     /**
      * Stages and size-checks the complete firmware before touching the printer,
      * then streams it to the HP 1020 Bulk OUT endpoint.
