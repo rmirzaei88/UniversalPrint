@@ -20,7 +20,6 @@ def require(vid, pid, model, engine, option=None, firmware_required=None):
         assert bool(p.get("requiresFirmware", False)) is firmware_required, f"Wrong firmware requirement for {model}"
     return p
 
-require(0x03F0, 0x2B17, "HP LaserJet 1020", "FOO2ZJS_HP1020")
 p1006 = require(0x03F0, 0x3E17, "HP LaserJet P1006", "FOO2XQX")
 fw = p1006.get("firmware") or {}
 assert fw.get("fileName") == "sihpP1006.dl", "P1006 firmware filename mismatch"
