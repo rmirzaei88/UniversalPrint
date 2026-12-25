@@ -250,7 +250,7 @@ class MainActivity : Activity() {
                 append("مدل: ${profile.model}\n")
                 append("پروفایل: ${PrinterProfileCatalog.engineLabel(profile.engine)}\n")
                 if (profile.engineOption.isNotBlank()) append("تنظیم موتور: ${profile.engineOption}\n")
-                if (profile.firmware != null) append("Firmware اختصاصی: آماده دریافت از کاتالوگ آنلاین\n")
+                if (profile.firmware != null) append("Firmware اختصاصی: قابل دریافت آنلاین یا واردکردن آفلاین از حافظه گوشی\n")
                 else if (profile.requiresFirmware) append("Firmware این مدل لازم است، اما بسته معتبر آن هنوز در کاتالوگ موجود نیست.\n")
                 append(when (profile.engine) {
                     PrinterProfileCatalog.Engine.FOO2ZJS_HP1020 -> "درایور مستقیم USB آماده است.\n"
