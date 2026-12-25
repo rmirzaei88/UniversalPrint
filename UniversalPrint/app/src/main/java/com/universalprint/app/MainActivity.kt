@@ -1425,25 +1425,43 @@ class MainActivity : Activity() {
                         status.text = "Firmware مدل 1020 ذخیره شد؛ پس از اتصال، ارسال آفلاین انجام می‌شود."
                         if (!firmwareImportOffline && device != null && usb.hasPermission(device)) maybeAutoUploadFirmware(device)
                     } else if (profile.vendorId == 0x03F0 && profile.productId == 0x1317) {
-                        if (pickedName == null || !pickedName.equals("sihp1005.dl", ignoreCase = true))
-                            throw IOException("نام فایل باید دقیقاً sihp1005.dl باشد؛ فایل P1005 یا 1020 قابل‌قبول نیست.")
+                        val isDl = pickedName?.equals("sihp1005.dl", ignoreCase = true) == true
+                        val isImg = pickedName?.equals("sihp1005.img", ignoreCase = true) == true
+                        if (!isDl && !isImg)
+                            throw IOException("فقط فایل اصلی sihp1005.img یا فایل تبدیل‌شده sihp1005.dl مخصوص HP LaserJet 1005 پذیرفته می‌شود؛ P1005 و 1020 متفاوت‌اند.")
                         val directory = savedHp1005FirmwareFile.parentFile ?: throw IOException("مسیر ذخیره‌سازی نامعتبر است.")
                         if (!directory.exists() && !directory.mkdirs()) throw IOException("ساخت پوشه Firmware ناموفق بود.")
-                        val temp = File(directory, "sihp1005.dl.import")
-                        contentResolver.openInputStream(uri)?.use { input ->
-                            FileOutputStream(temp).use { output -> input.copyTo(output); output.fd.sync() }
-                        } ?: throw IOException("خواندن فایل انتخاب‌شده ناموفق بود")
-                        val header = byteArrayOf(0x1b,0x25,0x2d,0x31,0x32,0x33,0x34,0x35,0x58,0x40,0x50,0x4a,0x4c)
-                        val prefix = ByteArray(header.size)
-                        val headerOk = FileInputStream(temp).use { it.read(prefix) == header.size && prefix.contentEquals(header) }
-                        if (temp.length() !in MIN_FIRMWARE_BYTES..MAX_FIRMWARE_BYTES || !headerOk) {
-                            temp.delete()
-                            throw IOException("ساختار HPDL یا اندازه فایل معتبر نیست. فایل باید sihp1005.dl باشد، نه فایل خام IMG یا Firmware مدل دیگر.")
+                        val tempDl = File(directory, "sihp1005.dl.import")
+                        val tempImage = File(directory, "sihp1005.img.import")
+                        try {
+                            if (tempDl.exists()) tempDl.delete()
+                            if (isImg) {
+                                contentResolver.openInputStream(uri)?.use { input ->
+                                    FileOutputStream(tempImage).use { output -> input.copyTo(output); output.fd.sync() }
+                                } ?: throw IOException("خواندن فایل اصلی HP 1005 ناموفق بود.")
+                                if (!Hp1005FirmwareFormat.isVerifiedImage(tempImage))
+                                    throw IOException("فایل اصلی HP 1005 با اندازه 116892 بایت و SHA-256 رسمی مطابقت ندارد.")
+                                Hp1005FirmwareConverter.convert(tempImage, tempDl)
+                            } else {
+                                contentResolver.openInputStream(uri)?.use { input ->
+                                    FileOutputStream(tempDl).use { output -> input.copyTo(output); output.fd.sync() }
+                                } ?: throw IOException("خواندن فایل HPDL انتخاب‌شده ناموفق بود.")
+                            }
+                            if (!Hp1005FirmwareFormat.isValidDownload(tempDl))
+                                throw IOException("قالب HPDL، طول فایل یا checksum معتبر نیست.")
+                            if (savedHp1005FirmwareFile.exists() && !savedHp1005FirmwareFile.delete())
+                                throw IOException("جایگزینی Firmware قبلی ناموفق بود.")
+                            if (!tempDl.renameTo(savedHp1005FirmwareFile))
+                                throw IOException("ذخیره Firmware تبدیل‌شده ناموفق بود.")
+                        } finally {
+                            tempImage.delete()
+                            tempDl.delete()
                         }
-                        if (savedHp1005FirmwareFile.exists() && !savedHp1005FirmwareFile.delete()) { temp.delete(); throw IOException("جایگزینی Firmware قبلی ناموفق بود.") }
-                        if (!temp.renameTo(savedHp1005FirmwareFile)) throw IOException("ذخیره Firmware ناموفق بود.")
                         hp1005FirmwareTransferredThisSession = false
-                        status.text = "فایل HPDL با نام، اندازه و سربرگ مورد انتظار ذخیره شد. توجه: SHA-256 رسمی برای HP1005 در کاتالوگ موجود نیست؛ فقط فایل منبع معتبر را وارد کن."
+                        status.text = if (isImg)
+                            "فایل اصلی HP 1005 با SHA-256 تأیید شد، به قالب رسمی HPDL تبدیل و برای استفاده آفلاین ذخیره شد."
+                        else
+                            "ساختار HPDL و checksum فایل sihp1005.dl تأیید و برای استفاده آفلاین ذخیره شد."
                         if (!firmwareImportOffline && device != null && usb.hasPermission(device)) maybeAutoUploadHp1005Firmware(device)
                     } else {
                         val asset = profile.firmware ?: throw IOException("برای این مدل Firmware معتبر تعریف نشده است.")
