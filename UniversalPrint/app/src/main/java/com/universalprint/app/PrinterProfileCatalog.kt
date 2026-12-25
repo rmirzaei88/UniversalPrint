@@ -142,6 +142,18 @@ object PrinterProfileCatalog {
             ?: downloadedProfiles.firstOrNull { it.vendorId == vid && it.productId == pid }
     }
 
+    /** Profiles for which this APK has a defined, model-specific firmware import path. */
+    @Synchronized
+    fun firmwareImportProfiles(): List<Profile> =
+        (builtIn + downloadedProfiles)
+            .distinctBy { it.vendorId to it.productId }
+            .filter { profile ->
+                profile.engine == Engine.FOO2ZJS_HP1020 ||
+                    (profile.vendorId == 0x03F0 && profile.productId == 0x1317) ||
+                    profile.firmware != null
+            }
+            .sortedBy { it.model.lowercase() }
+
     /**
      * Builds a temporary profile only when the printer explicitly reports a
      * language for which this APK ships a converter. No VID/PID mapping is persisted.
