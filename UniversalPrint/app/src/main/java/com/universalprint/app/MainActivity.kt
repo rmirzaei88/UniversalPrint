@@ -1410,9 +1410,14 @@ class MainActivity : Activity() {
                         contentResolver.openInputStream(uri)?.use { input ->
                             FileOutputStream(temp).use { output -> input.copyTo(output); output.fd.sync() }
                         } ?: throw IOException("خواندن فایل انتخاب‌شده ناموفق بود")
-                        if (temp.length() !in MIN_FIRMWARE_BYTES..MAX_FIRMWARE_BYTES) {
+                        val hpdlHeader = byteArrayOf(0x1b, 0x25, 0x2d, 0x31, 0x32, 0x33, 0x34, 0x35, 0x58, 0x40, 0x50, 0x4a, 0x4c)
+                        val headerOk = FileInputStream(temp).use { input ->
+                            val prefix = ByteArray(hpdlHeader.size)
+                            input.read(prefix) == hpdlHeader.size && prefix.contentEquals(hpdlHeader)
+                        }
+                        if (temp.length() !in MIN_FIRMWARE_BYTES..MAX_FIRMWARE_BYTES || !headerOk) {
                             temp.delete()
-                            throw IOException("اندازه Firmware معتبر نیست.")
+                            throw IOException("اندازه یا سربرگ HPDL فایل Firmware معتبر نیست.")
                         }
                         if (savedFirmwareFile.exists()) savedFirmwareFile.delete()
                         if (!temp.renameTo(savedFirmwareFile)) throw IOException("ذخیره Firmware ناموفق بود.")
