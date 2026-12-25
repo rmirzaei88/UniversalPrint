@@ -55,6 +55,7 @@ jobs:
           done
           strings /tmp/libfoo2zjs.so | grep -q 'Java_com_universalprint_app_Foo2zjsEngine_nativeConvert'
           strings /tmp/libfoo2zjs.so | grep -q 'foo2zjs_main'
+          strings /tmp/libfoo2zjs.so | grep -q 'Java_com_universalprint_app_Hp1005FirmwareConverter_nativeConvert'
           strings /tmp/libfoo2xqx.so | grep -q 'Java_com_universalprint_app_Foo2xqxEngine_nativeConvert'
           strings /tmp/libfoo2xqx.so | grep -q 'foo2xqx_main'
       - name: Upload APK
