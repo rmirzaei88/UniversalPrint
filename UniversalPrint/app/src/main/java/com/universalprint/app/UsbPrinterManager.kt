@@ -284,12 +284,8 @@ class UsbPrinterManager(context: Context) {
     fun uploadHp1005Firmware(device: UsbDevice, file: File, onProgress: (Long) -> Unit): String {
         if (device.vendorId != 0x03F0 || device.productId != 0x1317)
             return "Firmware HP 1005 فقط برای شناسه USB دقیق 03F0:1317 مجاز است."
-        if (file.name != "sihp1005.dl" || !file.isFile || file.length() !in 100L * 1024L..256L * 1024L)
-            return "فایل باید sihp1005.dl با اندازه معتبر باشد؛ انتقال متوقف شد."
-        val signature = byteArrayOf(0x1b,0x25,0x2d,0x31,0x32,0x33,0x34,0x35,0x58,0x40,0x50,0x4a,0x4c)
-        val prefix = ByteArray(signature.size)
-        if (FileInputStream(file).use { it.read(prefix) != signature.size || !prefix.contentEquals(signature) })
-            return "سربرگ HPDL فایل معتبر نیست؛ هیچ داده‌ای ارسال نشد."
+        if (file.name != "sihp1005.dl" || !Hp1005FirmwareFormat.isValidDownload(file))
+            return "فایل sihp1005.dl از نظر سربرگ، اندازه یا checksum قالب HPDL معتبر نیست؛ هیچ داده‌ای ارسال نشد."
         val profile = PrinterProfileCatalog.find(device)
             ?: return "پروفایل HP 1005 پیدا نشد؛ انتقال متوقف شد."
         val connection = open(device) ?: return "مجوز یا اتصال USB در دسترس نیست."
