@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 12,
+  "catalogVersion": 13,
   "profiles": [
     {
       "vendorId": 1008,
@@ -20,7 +20,8 @@
       "productId": 23831,
       "model": "HP LaserJet P2035",
       "engine": "FOO2ZJS",
-      "engineOption": "-z1"
+      "engineOption": "-z1",
+      "allowVendorSpecificBulkOut": true
     },
     {
       "vendorId": 1008,
@@ -61,14 +62,16 @@
       "model": "HP LaserJet 1005",
       "engine": "FOO2ZJS",
       "engineOption": "-z0",
-      "requiresFirmware": true
+      "requiresFirmware": true,
+      "allowVendorSpecificBulkOut": true
     },
     {
       "vendorId": 1008,
       "productId": 37930,
       "model": "HP LaserJet Pro M12a",
       "engine": "FOO2ZJS",
-      "engineOption": "-z2"
+      "engineOption": "-z2",
+      "allowVendorSpecificBulkOut": true
     },
     {
       "vendorId": 1193,
