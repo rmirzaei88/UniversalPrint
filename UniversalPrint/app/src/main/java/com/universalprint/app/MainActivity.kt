@@ -243,7 +243,10 @@ class MainActivity : Activity() {
         }
         selectedDevice = p.device
         if (!usb.hasPermission(p.device)) {
-            val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+            // Android 12+ requires a mutable PendingIntent because UsbManager fills
+            // the permission result extras. Android 11 and earlier must not receive
+            // FLAG_MUTABLE, which was introduced in API 31.
+            val flags = UsbPermissionPendingIntentFlags.forSdk(Build.VERSION.SDK_INT)
             val pending = PendingIntent.getBroadcast(this, 0, Intent(permissionAction).setPackage(packageName), flags)
             (getSystemService(Context.USB_SERVICE) as UsbManager).requestPermission(p.device, pending)
         } else showDevice(p.device)
@@ -690,7 +693,13 @@ class MainActivity : Activity() {
                             val top = (crop.top.coerceIn(0f, 1f) * source.height).toInt().coerceIn(0, source.height - 1)
                             val right = (crop.right.coerceIn(0f, 1f) * source.width).toInt().coerceIn(left + 1, source.width)
                             val bottom = (crop.bottom.coerceIn(0f, 1f) * source.height).toInt().coerceIn(top + 1, source.height)
-                            Bitmap.createBitmap(source, left, top, right - left, bottom - top).also { source.recycle() }
+                            Bitmap.createBitmap(source, left, top, right - left, bottom - top).also {
+                                // Android may return the original Bitmap when the crop covers
+                                // the full image. Recycle only when a distinct cropped Bitmap
+                                // was actually allocated, otherwise the preview gets a recycled
+                                // Bitmap and can crash while drawing.
+                                if (it !== source && !source.isRecycled) source.recycle()
+                            }
                         } else source
                     } else {
                         val fd = contentResolver.openFileDescriptor(uri, "r")
