@@ -85,6 +85,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         usb = UsbPrinterManager(this)
+        PrinterProfileCatalog.loadCached(this)
         buildModernUi()
         val filter = IntentFilter().apply {
             addAction(permissionAction)
@@ -313,7 +314,7 @@ class MainActivity : Activity() {
             catalogLookupInProgress.add(device.deviceId)
             status.text = status.text.toString() + "\nدر حال بررسی کاتالوگ آنلاین مدل و درایور..."
             worker.execute {
-                PrinterProfileCatalog.refreshFromNetwork()
+                PrinterProfileCatalog.refreshFromNetwork(this)
                 runOnUiThread {
                     catalogLookupInProgress.remove(device.deviceId)
                     if (selectedDevice?.deviceId == device.deviceId) {
