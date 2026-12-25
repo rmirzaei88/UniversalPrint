@@ -440,13 +440,17 @@ class MainActivity : Activity() {
                 val dialog = android.app.AlertDialog.Builder(this)
                     .setTitle("ناحیه دلخواه عکس را انتخاب کنید")
                     .setView(cropView)
-                    .setNegativeButton("انصراف") { _, _ -> bitmap.recycle() }
+                    .setNegativeButton("انصراف", null)
                     .setPositiveButton("تأیید برش") { _, _ ->
+                        // Do not recycle while the dialog's CropSelectionView may still
+                        // be drawing during its dismissal transition. Release the bitmap
+                        // only from onDismiss, after the view is detached from the window.
                         onConfirmed(cropView.getNormalizedCrop())
-                        bitmap.recycle()
                     }
                     .create()
-                dialog.setOnDismissListener { if (!bitmap.isRecycled) bitmap.recycle() }
+                dialog.setOnDismissListener {
+                    if (!bitmap.isRecycled) bitmap.recycle()
+                }
                 dialog.show()
                 dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.94f).toInt(),
                     (resources.displayMetrics.heightPixels * 0.78f).toInt())
