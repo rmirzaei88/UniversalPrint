@@ -94,7 +94,18 @@ class MainActivity : Activity() {
         }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(usbReceiver, filter, RECEIVER_NOT_EXPORTED)
         else @Suppress("DEPRECATION") registerReceiver(usbReceiver, filter)
+        // Start immediately from the bundled/cached catalog. Refresh in the background;
+        // a missing network must never delay USB discovery or offline printing.
         scanPrinters()
+        worker.execute {
+            val count = PrinterProfileCatalog.refreshFromNetwork(this)
+            runOnUiThread {
+                if (!isFinishing && count > 0) {
+                    scanPrinters()
+                    status.text = status.text.toString() + "\\nکاتالوگ آنلاین بررسی شد؛ پروفایل‌های آفلاین همچنان در دسترس هستند."
+                }
+            }
+        }
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
