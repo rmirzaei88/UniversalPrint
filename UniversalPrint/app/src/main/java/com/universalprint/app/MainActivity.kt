@@ -48,6 +48,7 @@ class MainActivity : Activity() {
     private var selectedImage = false
     private var selectedImageCrop: RectF? = null
     private var selectedFirmware: Uri? = null
+    private var firmwarePickerProfile: PrinterProfileCatalog.Profile? = null
     private var rasterSummary: String? = null
     private val worker = Executors.newSingleThreadExecutor()
     private var selectedDevice: UsbDevice? = null
@@ -943,6 +944,21 @@ class MainActivity : Activity() {
     }
 
     private fun chooseFirmware() {
+        val device = selectedDevice
+        if (device == null) {
+            status.text = "ابتدا پرینتر را متصل و شناسایی کن؛ فایل باید به مدل مشخصی نسبت داده شود."
+            return
+        }
+        val profile = PrinterProfileCatalog.find(device)
+        if (profile == null) {
+            status.text = "برای این پرینتر پروفایل معتبر وجود ندارد؛ واردکردن Firmware متوقف شد."
+            return
+        }
+        if (profile.engine != PrinterProfileCatalog.Engine.FOO2ZJS_HP1020 && profile.firmware == null) {
+            status.text = "برای ${profile.model} هنوز نام، اندازه و SHA-256 فایل معتبر در کاتالوگ تعریف نشده؛ فایل ناشناس پذیرفته نمی‌شود."
+            return
+        }
+        firmwarePickerProfile = profile
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
@@ -1251,25 +1267,64 @@ class MainActivity : Activity() {
                 val kind = if (selectedImage) "تصویر" else "PDF"
                 status.text = "$kind انتخاب شد: ${queryDisplayName(uri) ?: uri.lastPathSegment}\nصفحه روی کاغذ A4 و بدون برش تنظیم می‌شود."
             } else {
-                val pickedName = queryDisplayName(uri)
-                if (pickedName == null || !pickedName.equals("sihp1020.dl", ignoreCase = true)) {
-                    status.text = "نام فایل باید دقیقاً sihp1020.dl باشد. فایل دیگری ذخیره نشد."
+                val profile = firmwarePickerProfile
+                val device = selectedDevice
+                if (profile == null || device == null ||
+                    profile.vendorId != device.vendorId || profile.productId != device.productId) {
+                    status.text = "پرینتر هنگام انتخاب فایل تغییر کرده است؛ دوباره مدل را انتخاب کن."
+                    firmwarePickerProfile = null
                     return
                 }
+                val pickedName = queryDisplayName(uri)
                 try {
-                    savedFirmwareFile.parentFile?.mkdirs()
-                    contentResolver.openInputStream(uri)?.use { input ->
-                        FileOutputStream(savedFirmwareFile).use { output -> input.copyTo(output) }
-                    } ?: throw IOException("خواندن فایل انتخاب‌شده ناموفق بود")
-                    if (savedFirmwareFile.length() <= 0L || savedFirmwareFile.length() > MAX_FIRMWARE_BYTES) {
-                        savedFirmwareFile.delete()
-                        throw IOException("حجم Firmware معتبر نیست")
+                    if (profile.engine == PrinterProfileCatalog.Engine.FOO2ZJS_HP1020) {
+                        if (pickedName == null || !pickedName.equals("sihp1020.dl", ignoreCase = true))
+                            throw IOException("نام فایل باید دقیقاً sihp1020.dl باشد.")
+                        savedFirmwareFile.parentFile?.mkdirs()
+                        val temp = File(savedFirmwareFile.parentFile, "sihp1020.dl.import")
+                        contentResolver.openInputStream(uri)?.use { input ->
+                            FileOutputStream(temp).use { output -> input.copyTo(output); output.fd.sync() }
+                        } ?: throw IOException("خواندن فایل انتخاب‌شده ناموفق بود")
+                        if (temp.length() !in MIN_FIRMWARE_BYTES..MAX_FIRMWARE_BYTES) {
+                            temp.delete()
+                            throw IOException("اندازه Firmware معتبر نیست.")
+                        }
+                        if (savedFirmwareFile.exists()) savedFirmwareFile.delete()
+                        if (!temp.renameTo(savedFirmwareFile)) throw IOException("ذخیره Firmware ناموفق بود.")
+                        firmwareTransferredThisSession = false
+                        status.text = "Firmware مدل 1020 ذخیره شد؛ پس از اتصال، ارسال آفلاین انجام می‌شود."
+                        if (usb.hasPermission(device)) maybeAutoUploadFirmware(device)
+                    } else {
+                        val asset = profile.firmware ?: throw IOException("برای این مدل Firmware معتبر تعریف نشده است.")
+                        if (pickedName == null || !pickedName.equals(asset.fileName, ignoreCase = true))
+                            throw IOException("نام فایل باید دقیقاً ${asset.fileName} باشد.")
+                        val key = "%04X_%04X".format(profile.vendorId, profile.productId)
+                        val directory = File(filesDir, "firmware/$key")
+                        if (!directory.exists() && !directory.mkdirs()) throw IOException("ساخت پوشه Firmware ناموفق بود.")
+                        val destination = File(directory, asset.fileName)
+                        val temp = File(directory, asset.fileName + ".import")
+                        contentResolver.openInputStream(uri)?.use { input ->
+                            FileOutputStream(temp).use { output -> input.copyTo(output); output.fd.sync() }
+                        } ?: throw IOException("خواندن فایل انتخاب‌شده ناموفق بود")
+                        val digest = java.security.MessageDigest.getInstance("SHA-256")
+                            .digest(temp.readBytes()).joinToString("") { "%02x".format(it) }
+                        if (temp.length() !in asset.minBytes..asset.maxBytes || digest != asset.sha256) {
+                            temp.delete()
+                            throw IOException("اندازه یا SHA-256 فایل با Firmware تأییدشده ${profile.model} مطابقت ندارد.")
+                        }
+                        if (destination.exists() && !destination.delete()) {
+                            temp.delete()
+                            throw IOException("جایگزینی Firmware قبلی ناموفق بود.")
+                        }
+                        if (!temp.renameTo(destination)) throw IOException("ذخیره Firmware ناموفق بود.")
+                        firmwareTransferredProfiles.remove(key)
+                        status.text = "Firmware تأییدشده ${profile.model} ذخیره شد؛ از این پس ارسال آن بدون اینترنت انجام می‌شود."
+                        if (usb.hasPermission(device)) maybeAutoUploadProfileFirmware(device, profile)
                     }
-                    firmwareTransferredThisSession = false
-                    status.text = "Firmware یک‌بار وارد و در حافظه داخلی ذخیره شد؛ پس از اتصال پرینتر، ارسال خودکار انجام می‌شود."
-                    selectedDevice?.let { if (usb.hasPermission(it)) maybeAutoUploadFirmware(it) }
                 } catch (e: Exception) {
-                    status.text = "ذخیره Firmware ناموفق بود: ${e.message ?: "خطای نامشخص"}"
+                    status.text = "واردکردن Firmware ناموفق بود: ${e.message ?: "خطای نامشخص"}"
+                } finally {
+                    firmwarePickerProfile = null
                 }
             }
         }
