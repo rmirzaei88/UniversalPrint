@@ -36,5 +36,11 @@ require(0x04A9, 0x18C3, "Canon PIXMA G3060", "UNSUPPORTED")
 # The classic LaserJet 1005 firmware is deliberately imported from a trusted local
 # source until an independently verifiable downloadable asset/hash is available.
 p1005 = by_id[(0x03F0, 0x1317)]
-assert "firmware" not in p1005, "Do not publish an unverified HP 1005 firmware checksum."
+assert "firmware" not in p1005, "Do not publish an unverified converted HP 1005 .dl checksum."
+source = p1005.get("firmwareImport") or {}
+assert source.get("sourcePackageUrl", "").startswith("https://ftp.hp.com/"), "HP 1005 source package must be from HP."
+assert source.get("sourceImageFileName") == "sihp1005.img", "HP 1005 source image name mismatch."
+assert source.get("sourceImageBytes") == 116892, "HP 1005 source image size mismatch."
+assert source.get("sourceImageSha256") == "638b9ad4a2cf6888208926ef7c7de073da8ba4cded25d31000a585c4526a9ca1", "HP 1005 source image digest mismatch."
+assert source.get("outputFileName") == "sihp1005.dl" and source.get("outputBytes") == 116925, "HP 1005 converted file metadata mismatch."
 print(f"Validated {len(profiles)} catalog profiles; requested model/engine/firmware guards passed.")
