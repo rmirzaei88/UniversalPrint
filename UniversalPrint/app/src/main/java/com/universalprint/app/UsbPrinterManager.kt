@@ -125,6 +125,40 @@ class UsbPrinterManager(context: Context) {
         }
     }
 
+    /**
+     * Selects a safe Bulk OUT route. Standard Printer Class is preferred.
+     * Vendor-specific fallback is permitted only by an exact, reviewed catalog profile.
+     * Ambiguous vendor-specific endpoints are rejected.
+     */
+    fun hasCompatibleBulkOut(device: UsbDevice, profile: PrinterProfileCatalog.Profile): Boolean =
+        findBulkOutRoute(device, profile) != null
+
+    private fun findBulkOutRoute(
+        device: UsbDevice,
+        profile: PrinterProfileCatalog.Profile
+    ): Pair<UsbInterface, UsbEndpoint>? {
+        if (profile.vendorId != device.vendorId || profile.productId != device.productId) return null
+        val interfaces = (0 until device.interfaceCount).map { device.getInterface(it) }
+        fun routeFor(intf: UsbInterface): Pair<UsbInterface, UsbEndpoint>? {
+            for (e in 0 until intf.endpointCount) {
+                val endpoint = intf.getEndpoint(e)
+                if (endpoint.type == UsbConstants.USB_ENDPOINT_XFER_BULK &&
+                    endpoint.direction == UsbConstants.USB_DIR_OUT) return intf to endpoint
+            }
+            return null
+        }
+        interfaces.firstOrNull { it.interfaceClass == UsbConstants.USB_CLASS_PRINTER }
+            ?.let { routeFor(it) }?.let { return it }
+
+        if (!profile.allowVendorSpecificBulkOut || profile.engine != PrinterProfileCatalog.Engine.FOO2ZJS)
+            return null
+        val vendorRoutes = interfaces
+            .filter { it.interfaceClass == USB_CLASS_VENDOR_SPECIFIC }
+            .mapNotNull { routeFor(it) }
+        // Never guess which of multiple vendor-specific output endpoints carries print data.
+        return vendorRoutes.singleOrNull()
+    }
+
     /** Backward-compatible name; routes the selected profile's actual output format over USB. */
     fun sendZjStream(device: UsbDevice, file: File, onProgress: (Long) -> Unit): String =
         sendPrintData(device, file, onProgress)
@@ -173,27 +207,10 @@ class UsbPrinterManager(context: Context) {
 
         val connection = open(device) ?: return "بازکردن USB ناموفق بود؛ مجوز اتصال را بررسی کنید."
         try {
-            var chosenInterface: UsbInterface? = null
-            var chosenEndpoint: UsbEndpoint? = null
-            // Route print data through a standard USB Printer-class interface only.
-            // Vendor-specific Bulk OUT endpoints are discovery candidates, not proof
-            // that a raw ZjStream/PCL/PostScript job belongs on that interface.
-            val printerInterfaces = (0 until device.interfaceCount)
-                .map { device.getInterface(it) }
-                .filter { it.interfaceClass == UsbConstants.USB_CLASS_PRINTER }
-            search@ for (intfCandidate in printerInterfaces) {
-                for (e in 0 until intfCandidate.endpointCount) {
-                    val endpoint = intfCandidate.getEndpoint(e)
-                    if (endpoint.type == UsbConstants.USB_ENDPOINT_XFER_BULK &&
-                        endpoint.direction == UsbConstants.USB_DIR_OUT) {
-                        chosenInterface = intfCandidate
-                        chosenEndpoint = endpoint
-                        break@search
-                    }
-                }
-            }
-            val intf = chosenInterface ?: return "رابط استاندارد Printer (کلاس ۷) دارای Bulk OUT برای ارسال داده چاپ پیدا نشد؛ برای جلوگیری از ارسال به رابط اشتباه، عملیات متوقف شد."
-            val endpoint = chosenEndpoint ?: return "Endpoint خروجی USB پیدا نشد."
+            val route = findBulkOutRoute(device, profile)
+                ?: return "مسیر Bulk OUT سازگار با پروفایل این پرینتر پیدا نشد؛ رابط USB مبهم یا تأییدنشده است و ارسال متوقف شد."
+            val intf = route.first
+            val endpoint = route.second
             if (!connection.claimInterface(intf, true)) return "گرفتن دسترسی رابط USB ناموفق بود."
             try {
                 var sentTotal = 0L
@@ -236,26 +253,10 @@ class UsbPrinterManager(context: Context) {
         if (digest != asset.sha256) return "اعتبارسنجی SHA-256 پیش از ارسال ناموفق بود."
         val connection = open(device) ?: return "مجوز یا اتصال USB در دسترس نیست."
         try {
-            var chosenInterface: UsbInterface? = null
-            var chosenEndpoint: UsbEndpoint? = null
-            // Never select a mass-storage or unrelated vendor interface just
-            // because it exposes Bulk OUT. Firmware is sent only through the
-            // USB Printer class interface, matching the HP 1020 transfer path.
-            val printerInterfaces = (0 until device.interfaceCount)
-                .map { device.getInterface(it) }
-                .filter { it.interfaceClass == UsbConstants.USB_CLASS_PRINTER }
-            search@ for (intfCandidate in printerInterfaces) {
-                for (e in 0 until intfCandidate.endpointCount) {
-                    val endpoint = intfCandidate.getEndpoint(e)
-                    if (endpoint.type == UsbConstants.USB_ENDPOINT_XFER_BULK && endpoint.direction == UsbConstants.USB_DIR_OUT) {
-                        chosenInterface = intfCandidate
-                        chosenEndpoint = endpoint
-                        break@search
-                    }
-                }
-            }
-            val intf = chosenInterface ?: return "رابط استاندارد Printer (کلاس ۷) دارای Bulk OUT برای Firmware پیدا نشد؛ برای جلوگیری از ارسال به رابط اشتباه، انتقال متوقف شد."
-            val endpoint = chosenEndpoint ?: return "Endpoint خروجی USB پیدا نشد."
+            val route = findBulkOutRoute(device, profile)
+                ?: return "مسیر Bulk OUT سازگار با پروفایل این پرینتر برای Firmware پیدا نشد؛ انتقال متوقف شد."
+            val intf = route.first
+            val endpoint = route.second
             if (!connection.claimInterface(intf, true)) return "دسترسی به رابط USB ناموفق بود."
             try {
                 var total = 0L
