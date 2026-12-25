@@ -12,5 +12,5 @@ internal object UsbPermissionPendingIntentFlags {
 
     fun forSdk(sdkInt: Int): Int =
         PendingIntent.FLAG_UPDATE_CURRENT or
-            if (sdkInt >= ANDROID_12_API) PendingIntent.FLAG_MUTABLE else 0
+            (if (sdkInt >= ANDROID_12_API) PendingIntent.FLAG_MUTABLE else 0)
 }
