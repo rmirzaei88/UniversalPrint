@@ -89,7 +89,7 @@ internal object ZjStreamValidator {
             }
             offset += recordSize.toInt()
         }
-        return false
+        return documentEnded
     }
 
     private fun findMagic(data: ByteArray): Int? {
