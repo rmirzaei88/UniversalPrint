@@ -249,6 +249,7 @@ class MainActivity : Activity() {
     private fun showDevice(device: UsbDevice) {
         if (selectedDevice?.deviceId != device.deviceId) {
             firmwareTransferredThisSession = false
+            hp1005FirmwareTransferredThisSession = false
             firmwareTransferredProfiles.clear()
         }
         selectedDevice = device
@@ -267,7 +268,7 @@ class MainActivity : Activity() {
                 if (profile.engineOption.isNotBlank()) append("تنظیم موتور: ${profile.engineOption}\n")
                 if (profile.firmware != null) append("Firmware اختصاصی: قابل دریافت آنلاین یا واردکردن آفلاین از حافظه گوشی\n")
                 else if (profile.requiresFirmware) append("Firmware این مدل لازم است، اما بسته معتبر آن هنوز در کاتالوگ موجود نیست.\n")
-                if (device.vendorId == 0x04A9 && device.productId == 0x18C3) append("این مدل از چاپ بی‌سیم Mopria/IPP پشتیبانی می‌کند؛ گوشی و چاپگر را به یک Wi‑Fi وصل کن و از دکمه چاپ بی‌سیم استفاده کن. مسیر USB مستقیم درایور جداگانه می‌خواهد.\\n")
+                if (device.vendorId == 0x04A9 && device.productId == 0x18C3) append("این مدل از چاپ بی‌سیم Mopria/IPP پشتیبانی می‌کند؛ گوشی و چاپگر را به یک Wi‑Fi وصل کن و از دکمه چاپ بی‌سیم استفاده کن. مسیر USB مستقیم درایور جداگانه می‌خواهد.\n")
                 append(when (profile.engine) {
                     PrinterProfileCatalog.Engine.FOO2ZJS_HP1020 -> "درایور مستقیم USB آماده است.\n"
                     PrinterProfileCatalog.Engine.FOO2ZJS -> "موتور foo2zjs آماده است؛ مسیر و خروجی این مدل باید روی دستگاه واقعی آزمایش شود.\n"
@@ -1037,7 +1038,7 @@ class MainActivity : Activity() {
     private fun maybeAutoUploadHp1005Firmware(device: UsbDevice) {
         if (hp1005FirmwareTransferredThisSession || firmwareUploadInProgress) return
         if (!savedHp1005FirmwareFile.isFile) {
-            status.text = status.text.toString() + "\\n\\nبرای HP LaserJet 1005، فایل رسمی sihp1005.dl را یک‌بار از حافظه گوشی وارد کن؛ پس از آن در اتصال‌های بعدی خودکار ارسال می‌شود."
+            status.text = status.text.toString() + "\n\nبرای HP LaserJet 1005، فایل رسمی sihp1005.dl را یک‌بار از حافظه گوشی وارد کن؛ پس از آن در اتصال‌های بعدی خودکار ارسال می‌شود."
             return
         }
         transferHp1005Firmware(device, true)
@@ -1056,7 +1057,7 @@ class MainActivity : Activity() {
             runOnUiThread {
                 firmwareUploadInProgress = false
                 if (result.startsWith("ارسال Firmware HP 1005 با موفقیت")) hp1005FirmwareTransferredThisSession = true
-                status.text = (if (automatic) "ارسال خودکار HP 1005\\n" else "") + result
+                status.text = (if (automatic) "ارسال خودکار HP 1005\n" else "") + result
             }
         }
     }
