@@ -57,6 +57,16 @@ object PrinterProfileCatalog {
             ),
             source = "built-in"
         ),
+        Profile(
+            0x03F0, 0x3D17, "HP LaserJet P1005", Engine.FOO2XQX,
+            firmware = FirmwareAsset(
+                "sihpP1005.dl",
+                "https://github.com/Abez-B/bureprint/releases/download/v0.2.1/sihpP1005.dl",
+                "bee151ceaa27cb54e3bf632b01e66023b6ce3c9ff86c13f6699d4e4d796fde6a",
+                222779L, 222779L
+            ),
+            source = "built-in"
+        ),
         Profile(0x03F0, 0x5D17, "HP LaserJet P2035", Engine.FOO2ZJS,
             engineOption = "-z1", allowVendorSpecificBulkOut = true, source = "built-in"),
         Profile(0x03F0, 0x002A, "HP LaserJet Pro P1102", Engine.FOO2ZJS,
