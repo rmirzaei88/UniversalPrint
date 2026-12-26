@@ -1,7 +1,20 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 14,
+  "catalogVersion": 15,
   "profiles": [
+    {
+      "vendorId": 1008,
+      "productId": 15639,
+      "model": "HP LaserJet P1005",
+      "engine": "FOO2XQX",
+      "firmware": {
+        "fileName": "sihpP1005.dl",
+        "url": "https://github.com/Abez-B/bureprint/releases/download/v0.2.1/sihpP1005.dl",
+        "sha256": "bee151ceaa27cb54e3bf632b01e66023b6ce3c9ff86c13f6699d4e4d796fde6a",
+        "minBytes": 222779,
+        "maxBytes": 222779
+      }
+    },
     {
       "vendorId": 1008,
       "productId": 15895,
